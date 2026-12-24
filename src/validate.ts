@@ -6,6 +6,7 @@ import {
   type Crop,
   type ExportState,
   type Ink,
+  type Paper,
   type PhotoBorder,
   type Project,
   type Layout,
@@ -123,22 +124,29 @@ function inkOf(v: unknown): Ink | undefined {
   return v === 'white' || v === 'black' ? v : undefined;
 }
 
+/** A page's color; white (the default) and anything that isn't a color are none. */
+function paperOf(v: unknown): Paper | undefined {
+  if (v === 'black') return v;
+  if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) return undefined;
+  const hex = v.toLowerCase() as `#${string}`;
+  return hex === '#ffffff' ? undefined : hex === '#000000' ? 'black' : hex;
+}
+
 function spread<K extends SpreadKind>(
   v: unknown,
   kind: K,
   ids: Set<string>,
   items: (v: unknown, where: string) => Placement,
   where: string,
-): { kind: K; id: ReturnType<typeof toSpreadId>; items: Placement[]; background?: Ink } {
+): { kind: K; id: ReturnType<typeof toSpreadId>; items: Placement[]; background?: Paper } {
   const s = record(v, where);
   if (s.kind !== kind) fail(`${where}.kind`);
-  // White is the default, kept as none; an unknown color is too.
-  const background = inkOf(s.background);
+  const background = paperOf(s.background);
   return {
     kind,
     id: unique(ids, toSpreadId(text(s.id, `${where}.id`)), `${where}.id`),
     items: list(s.items, `${where}.items`).map((p, i) => items(p, `${where}.items[${i}]`)),
-    ...(background === 'black' ? { background } : {}),
+    ...(background && { background }),
   };
 }
 

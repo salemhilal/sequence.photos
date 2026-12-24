@@ -1,8 +1,9 @@
-# Builds the Mac app, tests it end to end, and uploads it to App Store Connect (where
+# Tests the Mac app (native/), builds it, and uploads it to App Store Connect (where
 # it shows up in TestFlight, ready to submit). The Release workflow runs it for the
 # release it makes (see release.yml). It also runs when a GitHub release is published by
 # hand (its tag must be v + package.json's version, e.g. v0.2.0), or by itself from
-# Actions → App Store → Run workflow, to upload main as it is.
+# Actions → App Store → Run workflow, to upload a branch as it is, or, with "validate"
+# ticked, only to have Apple check the package.
 #
 # Secrets it needs (Settings → Secrets and variables → Actions):
 #   APP_STORE_CERTIFICATES      base64 of a .p12 holding the "Apple Distribution" and
@@ -21,6 +22,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      validate:
+        description: Only have Apple check the package; upload nothing
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       tag:
@@ -34,9 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The release's commit (or, run by hand, main's).
+          # The release's commit (or, run by hand, the branch's).
           ref: ${{ inputs.tag || github.ref }}
-          # The build number counts commits (see scripts/app-store.mjs).
+          # The build number counts commits (see native/scripts/bundle.sh).
           fetch-depth: 0
       - name: Check the release matches the app's version
         if: inputs.tag != '' || github.event_name == 'release'
@@ -48,16 +54,12 @@ jobs:
             echo "The release is $TAG, but package.json says $VERSION. Bump the version and tag to match."
             exit 1
           fi
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
+          grep -qx "version = \"${VERSION#v}\"" native/Cargo.toml || { echo "native/Cargo.toml has another version. Set both with npm run bump."; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
-      - run: npm ci
-      - run: npm test
-      - run: npm run test:app
+          components: clippy, rustfmt
+      - run: npm run mac:check
 
       - name: Install the signing certificates and profile
         env:
@@ -75,11 +77,12 @@ jobs:
           security import "$RUNNER_TEMP/certificates.p12" -k "$KEYCHAIN" -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
           security set-key-partition-list -S apple-tool:,apple: -s -k "" "$KEYCHAIN"
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          echo "$PROFILE" | base64 --decode > src-tauri/embedded.provisionprofile
+          echo "$PROFILE" | base64 --decode > native/mac/bundle/embedded.provisionprofile
           echo "$API_KEY" > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
 
-      - name: Build and upload
+      - name: Build, and upload or validate
         env:
           APP_STORE_API_KEY_ID: ${{ secrets.APP_STORE_API_KEY_ID }}
           APP_STORE_API_ISSUER: ${{ secrets.APP_STORE_API_ISSUER }}
-        run: APP_STORE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APP_STORE_API_KEY_ID.p8" npm run app:store
+          UPLOAD: ${{ inputs.validate && '0' || '1' }}
+        run: APP_STORE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APP_STORE_API_KEY_ID.p8" npm run mac:store

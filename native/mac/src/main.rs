@@ -1,5 +1,5 @@
 //! Sequence for the Mac, in GPUI: the window, its menus, and the files macOS hands it.
-//! See docs/proposals/gpui-mac.md.
+//! See native/README.md.
 
 mod assets;
 #[cfg(target_os = "macos")]
@@ -9,6 +9,8 @@ mod colorpanel;
 mod commands;
 mod config;
 mod crop;
+#[cfg(debug_assertions)]
+mod debug;
 mod export;
 mod fields;
 #[cfg(target_os = "macos")]
@@ -83,74 +85,24 @@ fn main() {
     }
     let lib = Library::at(support_dir().join("Current"));
 
+    let window_size = size(px(1280.0), px(820.0));
+    #[cfg(debug_assertions)]
+    let window_size = debug::window_size().unwrap_or(window_size);
     let options = WindowOptions {
       titlebar: Some(TitlebarOptions {
         title: Some("Sequence".into()),
         appears_transparent: true,
         traffic_light_position: Some(point(px(16.0), px(14.0))),
       }),
-      window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-        None,
-        size(px(1280.0), px(820.0)),
-        cx,
-      ))),
+      window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, window_size, cx))),
       window_min_size: Some(size(px(720.0), px(480.0))),
       ..Default::default()
     };
     let window = cx
       .open_window(options, |window, cx| {
         let ws = cx.new(|cx| Workspace::new(lib, prefs, cx));
-        // A debug build can open with the Layout view showing, for a quick look.
         #[cfg(debug_assertions)]
-        if let Some(tab) = std::env::var_os("SEQUENCE_OPEN_LAYOUT") {
-          ws.update(cx, |ws, cx| {
-            ws.open_layout(cx);
-            if tab == "guides"
-              && let Some(l) = &mut ws.ui.layout
-            {
-              l.tab = layout::LayoutTab::Guides;
-            }
-          });
-        }
-        // Or on Preview, at a spread (counted from 0).
-        #[cfg(debug_assertions)]
-        if let Some(at) = std::env::var_os("SEQUENCE_OPEN_EDITOR") {
-          ws.update(cx, |ws, cx| {
-            let i: usize = at.to_str().and_then(|s| s.parse().ok()).unwrap_or(0);
-            if let Some(id) = ws.project().layout.all().get(i).map(|s| s.id.clone()) {
-              ws.open_editor(id, cx);
-              ws.ui.editor_selected = ws
-                .project()
-                .find_spread(&ws.ui.editing.clone().unwrap_or_default())
-                .and_then(|s| s.items.first())
-                .map(|p| p.photo_id.clone());
-            }
-          });
-        }
-        #[cfg(debug_assertions)]
-        if let Some(at) = std::env::var_os("SEQUENCE_OPEN_PREVIEW") {
-          ws.update(cx, |ws, cx| {
-            ws.go_to(workspace::Page::Preview, cx);
-            ws.ui.preview_index = at.to_str().and_then(|s| s.parse().ok()).unwrap_or(0);
-          });
-        }
-        #[cfg(debug_assertions)]
-        if let Some(to) = std::env::var_os("SEQUENCE_OPEN_EXPORT") {
-          ws.update(cx, |ws, cx| {
-            use sequence_core::model::ExportDestination as D;
-            let d = match to.to_str() {
-              Some("images") => Some(D::Images),
-              Some("indesign") => Some(D::Indesign),
-              Some("instagram") => Some(D::Instagram),
-              Some("pdf") => Some(D::Pdf),
-              _ => None,
-            };
-            if let Some(d) = d {
-              ws.pick_destination(d, cx);
-            }
-            ws.go_to(workspace::Page::Export, cx);
-          });
-        }
+        ws.update(cx, debug::open_views);
         let focus = ws.read(cx).focus.clone();
         window.focus(&focus, cx);
         ws
@@ -184,7 +136,6 @@ fn main() {
       let ws = ws_for_about.clone();
       cx.defer(move |cx| open_about(&about, ws, cx));
     });
-    // Quitting keeps the work in the library first (its save waits a moment after changes).
     // Quitting asks about changes that aren't in a file (and keeps the work in the library).
     let _ = window.update(cx, |ws, window, cx| {
       ws.window_handle = Some(window.window_handle());
@@ -203,6 +154,8 @@ fn main() {
         .push(cx.observe_window_activation(window, move |ws, window, cx| {
           if !window.is_window_active() {
             ws.ui.cmd_held = false;
+            // Nor is Space (which would leave the desk panning).
+            ws.ui.space_down = None;
             hide(ws, cx);
           }
         }));
@@ -238,9 +191,8 @@ fn main() {
       cx.defer(move |cx| open_settings(&settings, ws, cx));
     });
 
-    // A debug build can open Settings at launch, for a quick look.
     #[cfg(debug_assertions)]
-    if std::env::var_os("SEQUENCE_OPEN_SETTINGS").is_some() {
+    if debug::opens_settings() {
       cx.dispatch_action(&OpenSettings);
     }
 

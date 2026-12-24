@@ -1,9 +1,11 @@
 //! Scrolling, pinching, and moving between spreads in the editor.
 
+use std::time::{Duration, Instant};
+
 use gpui_kit::*;
 use sequence_core::SpreadId;
 
-use super::{FITTED, Page, Workspace};
+use super::{FITTED, Page, Ui, Workspace};
 
 /// The editor's zoom range, from fitting the spread.
 pub const EDITOR_MIN_ZOOM: f64 = 0.5;
@@ -77,12 +79,11 @@ impl Workspace {
     let d = ev.delta.pixel_delta(px(16.0));
     self.ui.sidebar_scroll = (self.ui.sidebar_scroll - f64::from(d.y)).max(0.0);
     // The count shows while scrolling, and goes a moment after.
-    self.ui.sidebar_scrolled = Some(std::time::Instant::now());
-    cx.spawn(async move |this, cx| {
-      cx.background_executor().timer(crate::views::sidebar::COUNT_SHOWN).await;
-      let _ = this.update(cx, |_, cx| cx.notify());
-    })
-    .detach();
+    let shown = crate::views::sidebar::COUNT_SHOWN;
+    if self.ui.sidebar_scrolled.is_none_or(|t| t.elapsed() >= shown) {
+      redraw_at_rest(shown, |ui| ui.sidebar_scrolled, cx);
+    }
+    self.ui.sidebar_scrolled = Some(Instant::now());
     cx.notify();
   }
 
@@ -122,4 +123,27 @@ impl Workspace {
       self.open_editor(all[j as usize].clone(), cx);
     }
   }
+}
+
+/// Draw again once `last` is `after` ago, for what shows only until things rest: one timer,
+/// which waits again for as long as they moved meanwhile (not a timer per event).
+pub fn redraw_at_rest(after: Duration, last: fn(&Ui) -> Option<Instant>, cx: &mut Context<Workspace>) {
+  cx.spawn(async move |this, cx| {
+    let mut wait = after;
+    loop {
+      cx.background_executor().timer(wait).await;
+      let more = this.update(cx, |ws, cx| {
+        let since = last(&ws.ui).map_or(after, |t| t.elapsed());
+        if since >= after {
+          cx.notify();
+        }
+        after.checked_sub(since).filter(|d| !d.is_zero())
+      });
+      match more {
+        Ok(Some(d)) => wait = d,
+        _ => break,
+      }
+    }
+  })
+  .detach();
 }

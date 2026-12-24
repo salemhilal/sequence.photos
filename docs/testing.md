@@ -12,21 +12,18 @@ combinations where it matters: make a book, then switch it to frames, and to pix
 
 - [ ] `npm run check`: no secrets in committed env files, formatted, no lint or type errors,
       unit tests pass.
-- [ ] `npm run build`, then `node scripts/check-web-bundle.mjs`: the website has none of the
-      Mac app's code. `dist/_headers` has the Content Security Policy for `/*`, naming both of
+- [ ] `npm run build`: the website builds. `dist/_headers` has the Content Security Policy for `/*`, naming both of
       Sequence's servers and a `sha256-` hash for the app page's inline script.
-- [ ] `npm run app:ui:build`, then `node scripts/check-app-bundle.mjs`: the Mac app's
-      build has none of the website's pages.
-- [ ] `npm run test:e2e`: the web app's interaction tests pass in Chromium and WebKit (the
-      Mac app's engine): pages and their shortcuts, Esc staying on a page, Layout's
+- [ ] `npm run test:e2e`: the web app's interaction tests pass in Chromium and WebKit: pages and their shortcuts, Esc staying on a page, Layout's
       unapplied-changes prompt, Preview's fullscreen option, the status bar (counts, selection,
       hints, page text, zoom), Settings (tabs, persisted toggles), shortcut badges, the spread
       editor (pager, zoom and pan, strip, Go to next error, Return to desk), scrubbing number
       fields, test images, and the private-window notice. CI runs them on every pull request.
       Items below marked _(e2e)_ are among them; check the rest by hand.
-- [ ] `npm run test:app`: the Mac app end-to-end test passes (open, Save, Save As, relaunch,
-      sandboxed, Preview's fullscreen, the Settings window and its sync with the main window).
-      CI runs it on pull requests that touch the Mac side, and before App Store uploads.
+- [ ] `npm run mac:check`: the Mac app's format, lints, and tests pass, its core making just
+      what the website's code does (`shared/goldens/`). CI runs it on pull requests that touch
+      the Mac app, and before App Store uploads. Nothing drives its window, so check the items
+      here by hand in it too (`npm run mac:build`), **[Mac]** ones above all.
 - [ ] `npm run server:check`: the server's format, types, lint, and tests.
 
 ## Desktop feel
@@ -191,6 +188,9 @@ combinations where it matters: make a book, then switch it to frames, and to pix
 - [ ] Arrows nudge 1/16 in (Shift ½ in) **[in]** or 1 px (Shift 10 px) **[px]**.
 - [ ] Delete returns the selected photo to the desk; Escape deselects, then closes the editor;
       clicking the backdrop closes it.
+- [ ] **[Mac]** With no photo selected, the panel has the page's Background: white, black, or
+      any color from the system's color panel, one undo step for a run of picks. It's in the
+      sidebar, Preview, and every export but InDesign, and the website shows it too.
 - [ ] Hide guides (eye button or ⌘;): guides disappear; photos still snap to edges.
 - [ ] **[S≠F]** Inspector: "Left page"/"Right page" [S] or "Frame" [F]; X/Y/W/H in inches
       **[in]** or whole px **[px]**, X from that page's left edge.
@@ -318,8 +318,7 @@ combinations where it matters: make a book, then switch it to frames, and to pix
       fullscreen on the web, the window in the Mac app. Its controls fade after the pointer
       rests about a second; moving or Tab brings them back; they stay while hovered and
       while saving. Its header says "← → to turn pages · Esc to leave fullscreen".
-      The count under the spread fades too. **[Mac]** `npm run test:app` checks F, Esc, the
-      green button, and Esc again. Exit fullscreen, F, or Esc leaves it (Esc again does nothing);
+      The count under the spread fades too. Exit fullscreen, F, or Esc leaves it (Esc again does nothing);
       leaving fullscreen with the browser's own Esc or the green button does too.
 
 ## Exports and project files
@@ -385,7 +384,6 @@ combinations where it matters: make a book, then switch it to frames, and to pix
       foot shows hints (a swatch's name). Changing the theme, desk color, status bar, or
       shortcuts there changes the main window at once; so does connecting or disconnecting
       Instagram. Advanced → Add test images adds them to the main window's desk.
-      `npm run test:app` checks it opens once and that a setting reaches the main window.
 - [ ] **[Mac]** In the Settings window, ⌘Z, ⇧⌘Z, and ⌘A edit the focused field there (not the
       project behind it, not the desk's photos). A sign-in message at its foot clears after a few
       seconds. Closing the main window, or ⌘Q, closes Settings too, so the app quits.
@@ -414,7 +412,7 @@ Posts made while testing are real and public. Use a test account, or delete them
       "Connected to Instagram as @user", and Settings shows it.
 - [ ] Cancel at Instagram: back with nothing said. A personal account, or a missing
       permission: the matching message in place of Settings' description.
-- [ ] **Mac app** (a bundled build: `npm run app:build`; links don't reach `tauri dev`):
+- [ ] **Mac app** (a bundled build: `npm run mac:build`; links don't reach `mac:dev`):
       Connect Instagram opens the sign-in in the default browser, and the button says to
       finish there. After signing in, the browser offers to open Sequence
       (`sequence-photos://instagram`); the app says "Connected to Instagram as @user". From
@@ -488,6 +486,7 @@ Posts made while testing are real and public. Use a test account, or delete them
       deleting, or moving a spread or frame, adding, moving, or removing a guide, Apply, a
       layout switch, an import or new project.
 - [ ] Clicking a photo just to bring it forward isn't a step.
+- [ ] Clicking into a number field and out again, unedited, isn't a step.
 - [ ] In a text field, undo undoes the typing; after clicking a checkbox or toggle, it undoes
       the project.
 - [ ] Undo and redo with the editor, Layout, or Preview open update them live.

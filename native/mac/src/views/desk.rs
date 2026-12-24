@@ -25,7 +25,6 @@ fn corner_at(r: Rect, c: Corner) -> (f64, f64) {
   }
 }
 
-/// A selected photo's frame, and its corner handles if it can be resized.
 /// A photo's selection frame, fading in when it's selected (`id`: the photo's).
 pub fn selection_in(id: &PhotoId, r: Rect, theme: &Theme, handles: bool) -> AnyElement {
   selection_box(r, theme, handles)
@@ -48,6 +47,7 @@ pub fn selection_out(id: &PhotoId, stamp: u64, r: Rect, theme: &Theme) -> AnyEle
     .into_any_element()
 }
 
+/// A selected photo's frame, and its corner handles if it can be resized.
 fn selection_box(r: Rect, theme: &Theme, handles: bool) -> Div {
   let f = Rect::new(
     r.x - FRAME_GAP,
@@ -337,7 +337,7 @@ impl Workspace {
               .child("add them")
               .when(hints, |d| d.child(super::paint::shortcut_badge("⌘I", theme)))
               .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-              .on_click(cx.listener(|ws, _, window, cx| ws.pick_photos(window, cx))),
+              .on_click(cx.listener(|ws, _, _, cx| ws.pick_photos(cx))),
           )
           .child("."),
       )

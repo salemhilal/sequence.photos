@@ -1,26 +1,23 @@
-# The Mac app's end-to-end test (npm run test:app: the real app, its WebKit and Rust side,
-# real files, fullscreen, the Settings window), on pull requests that touch the Mac side or
-# what it runs. It also runs before every App Store upload (see app-store.yml).
+# The Mac app (native/, Rust and GPUI): format, lints, and tests, and that its bundle builds
+# and signs, on pull requests that touch it or what it's checked against (shared/, which
+# src/goldens.test.ts writes). The same runs before every App Store upload (see app-store.yml).
 
 name: Mac app
 
 on:
   pull_request:
     paths:
-      - 'src-tauri/**'
-      - 'src/platform/**'
-      - 'src/main.tsx'
-      - 'site/app/index.html'
-      - 'vite.config.ts'
-      - 'package.json'
-      - 'src/ui.ts'
-      - 'src/project.ts'
-      - 'src/persistence.ts'
-      - 'src/pdf.ts'
-      - 'src/rasterExport.ts'
-      - 'scripts/e2e-app.mjs'
-      - 'package-lock.json'
+      - 'native/**'
+      - 'shared/**'
+      - 'src/tour/**'
+      - 'ios/Sequence/Fonts/**'
+      - '.env'
       - '.github/workflows/mac.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - 'shared/**'
   workflow_dispatch:
 
 concurrency:
@@ -32,10 +29,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - run: npm ci
-      - run: npm run test:app
+        with:
+          components: clippy, rustfmt
+      - run: npm run mac:check
+      - run: native/scripts/bundle.sh

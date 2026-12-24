@@ -778,6 +778,12 @@ impl Workspace {
     if let Drag::Crop { frame0, whole0, .. } = drag {
       self.cancel_crop_drag(frame0, whole0);
     }
+    match drag {
+      // The quality goes back to the one saved; the columns stay as they show.
+      Drag::Quality => self.ui.export.live_quality = None,
+      Drag::Columns { .. } | Drag::SidebarWidth { .. } => self.prefs.save(),
+      _ => {}
+    }
     if matches!(
       drag,
       Drag::Photos { moved: true, .. } | Drag::Resize { moved: true, .. }

@@ -112,7 +112,7 @@ impl SettingsWindow {
   #[cfg(not(target_os = "macos"))]
   fn add_test_images(&mut self, _: &mut Context<Self>) {}
 
-  fn general(&mut self, theme: &Theme, _window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+  fn general(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
     let prefs = self.ws.read(cx).prefs.clone();
     let ws = self.ws.downgrade();
     let themes = segmented("theme", THEMES, prefs.theme, theme, move |t, _, cx| {
@@ -436,7 +436,7 @@ impl Render for SettingsWindow {
     })
     .w(px(300.0));
     let rows = match self.tab {
-      Tab::General => self.general(&theme, window, cx),
+      Tab::General => self.general(&theme, cx),
       Tab::Instagram => self.instagram(&theme, cx),
       Tab::Advanced => self.advanced(&theme, cx),
     };

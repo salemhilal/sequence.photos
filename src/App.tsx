@@ -16,7 +16,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { usePasteHandler } from './clipboard';
-import { platform } from '#platform';
 import { runCommand, shortcutLabel, useCommandShortcuts } from './commands';
 import { AboutDialog } from './components/AboutDialog';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -52,7 +51,7 @@ import { TERMS } from './units';
  * dragging with a pointer on a larger screen, so these get a warning first.
  */
 function onTouchDevice(): boolean {
-  if (platform.kind !== 'browser' || typeof matchMedia !== 'function') return false;
+  if (typeof matchMedia !== 'function') return false;
   return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 }
 
@@ -72,7 +71,6 @@ export default function App() {
   const blocked = ui.use((s) => s.blocked);
   const updateReady = ui.use((s) => s.updateReady);
   const saveFailed = ui.use((s) => s.saveFailed);
-  const windowTitle = ui.use((s) => s.windowTitle);
   const loaded = usePersistence();
 
   useCommandShortcuts();
@@ -99,56 +97,44 @@ export default function App() {
 
   return (
     <div className="app">
-      {/* In the Mac app this is also the window's title bar: drag it to move the window. */}
-      <header className="toolbar" data-tauri-drag-region>
-        {windowTitle && (
-          <div className="window-title">
-            {windowTitle.name}
-            {windowTitle.edited && <span className="muted"> — Edited</span>}
-          </div>
-        )}
-        {/* The Mac app has these in its menu bar (and its title bar says whose it is). */}
-        {platform.kind === 'browser' && (
-          <>
-            <span className="wordmark">SEQUENCE</span>
-            <Menu
-              label="File"
-              items={[
-                fileItem('newProject', <FilePlus />),
-                fileItem('importProject', <FolderOpen />),
-                fileItem('exportProject', <Download />),
-                { ...fileItem('addPhotos', <ImagePlus />, importing !== null), separatorBefore: true },
-                { ...fileItem('export', <Upload />), separatorBefore: true },
-                { ...fileItem('tour', <Compass />), separatorBefore: true },
-                fileItem('about', <Info />, false),
-              ]}
-            />
-            <div className="btn-joined">
-              <button
-                className="btn ghost icon"
-                aria-label="Undo"
-                data-tip={`Undo (${shortcutLabel('undo')})`}
-                data-shortcut={shortcutLabel('undo')}
-                disabled={!canUndo}
-                onClick={() => projectStore.undo()}
-              >
-                <Undo2 />
-              </button>
-              <button
-                className="btn ghost icon"
-                aria-label="Redo"
-                data-tip={`Redo (${shortcutLabel('redo')})`}
-                data-shortcut={shortcutLabel('redo')}
-                disabled={!canRedo}
-                onClick={() => projectStore.redo()}
-              >
-                <Redo2 />
-              </button>
-            </div>
-          </>
-        )}
+      <header className="toolbar">
+        <span className="wordmark">SEQUENCE</span>
+        <Menu
+          label="File"
+          items={[
+            fileItem('newProject', <FilePlus />),
+            fileItem('importProject', <FolderOpen />),
+            fileItem('exportProject', <Download />),
+            { ...fileItem('addPhotos', <ImagePlus />, importing !== null), separatorBefore: true },
+            { ...fileItem('export', <Upload />), separatorBefore: true },
+            { ...fileItem('tour', <Compass />), separatorBefore: true },
+            fileItem('about', <Info />, false),
+          ]}
+        />
+        <div className="btn-joined">
+          <button
+            className="btn ghost icon"
+            aria-label="Undo"
+            data-tip={`Undo (${shortcutLabel('undo')})`}
+            data-shortcut={shortcutLabel('undo')}
+            disabled={!canUndo}
+            onClick={() => projectStore.undo()}
+          >
+            <Undo2 />
+          </button>
+          <button
+            className="btn ghost icon"
+            aria-label="Redo"
+            data-tip={`Redo (${shortcutLabel('redo')})`}
+            data-shortcut={shortcutLabel('redo')}
+            disabled={!canRedo}
+            onClick={() => projectStore.redo()}
+          >
+            <Redo2 />
+          </button>
+        </div>
         <PageSwitcher />
-        <span className="spacer" data-tauri-drag-region />
+        <span className="spacer" />
         {page === 'desk' && (
           <button
             className={`btn ghost icon${sidebarOpen ? '' : ' active'}`}
@@ -205,11 +191,9 @@ export default function App() {
       <DragGhost />
       {saveFailed && (
         <div className="save-failed" role="alert">
-          {platform.kind === 'macos'
-            ? 'Couldn’t keep a copy of your work in the app’s storage.'
-            : 'Couldn’t save your work. Your browser’s storage may be full.'}
+          Couldn’t save your work. Your browser’s storage may be full.
           <button className="btn primary" onClick={() => runCommand('exportProject')}>
-            {platform.kind === 'macos' ? 'Save to a file' : 'Export a copy'}
+            Export a copy
           </button>
         </div>
       )}
@@ -255,17 +239,10 @@ function OutdatedScreen() {
     <div className="screen-message" role="alert">
       <span className="wordmark">SEQUENCE</span>
       <h1>This project was saved by a newer version of Sequence.</h1>
-      {platform.kind === 'macos' ? (
-        // The Mac app updates through the App Store, not by reloading.
-        <p>Update Sequence from the App Store to open it. Your saved project hasn't been changed.</p>
-      ) : (
-        <>
-          <p>Reload to update. Your saved project hasn't been changed.</p>
-          <button className="btn primary" onClick={reloadToUpdate}>
-            Reload
-          </button>
-        </>
-      )}
+      <p>Reload to update. Your saved project hasn't been changed.</p>
+      <button className="btn primary" onClick={reloadToUpdate}>
+        Reload
+      </button>
     </div>
   );
 }

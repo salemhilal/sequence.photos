@@ -5,7 +5,7 @@
   use it too, so they behave like the real thing): read and write the files the user
   picks (open, save, or double-click in Finder), and keep bookmarks to them so a project
   can still be saved after the app restarts. The App Store build adds its identifiers
-  (see scripts/app-store.mjs).
+  (see native/scripts/app-store.sh).
 -->
 <plist version="1.0">
 <dict>

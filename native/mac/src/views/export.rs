@@ -1,6 +1,5 @@
 //! The Export page (`ExportView.tsx`): the pages an export makes, one at a time, beside
-//! where it goes and that destination's choices. A PDF works so far; images, InDesign and
-//! Instagram come next.
+//! where it goes and that destination's choices (Instagram's are in `instagram`).
 
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;

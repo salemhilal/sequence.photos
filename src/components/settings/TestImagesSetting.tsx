@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { platform } from '#platform';
 import { addTestImages } from '../../testImages';
 import { closeModal, ui } from '../../ui';
-import { isSettingsWindow } from '../../windowKind';
 
 const MAX = 50;
 
@@ -17,8 +15,6 @@ export function TestImagesSetting({ labelledBy }: { labelledBy: string }) {
 
   const add = () => {
     if (!valid || working) return;
-    // The Settings window asks the main window, which holds the project.
-    if (isSettingsWindow) return platform.sendToMain?.({ kind: 'addTestImages', count });
     // Back to the desk, where the photos land and the status bar shows the progress.
     closeModal();
     void addTestImages(count);

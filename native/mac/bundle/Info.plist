@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  The GPUI app's Info.plist (see ../../scripts/bundle.sh, which fills in the version and
-  identifier). While it's an experiment it has its own identifier; it takes the Tauri
-  app's (io.salem.PhotobookSequencer) when it ships as that app's update.
+  The Mac app's Info.plist (see ../../scripts/bundle.sh, which fills in the version and
+  identifier: io.salem.PhotobookSequencer on the App Store, its own for local builds).
 -->
 <plist version="1.0">
 <dict>
@@ -52,7 +51,7 @@
       </array>
     </dict>
   </array>
-  <!-- Project files, the same type as the Tauri app's. -->
+  <!-- Project files. -->
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

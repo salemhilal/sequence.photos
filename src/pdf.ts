@@ -3,14 +3,14 @@ import { getImage } from './db';
 import { readImageInfo } from './imageInfo';
 import { exportPxPerUnit, perOf, type ExportOptions } from './exportOptions';
 import { orientationMatrix, passThrough, type Matrix } from './pdfImage';
-import { platform } from '#platform';
+import { platform } from './platform';
 import { decodePhoto, PREVIEWS_NOTICE, releaseCanvas } from './rasterExport';
-import { outputPages, pageRegion, planPage, type Draw } from './renderPlan';
+import { colorOf, outputPages, pageRegion, planPage, type Draw } from './renderPlan';
 import { projectStore } from './store';
 import { ui } from './ui';
 import { sheetOf } from './spreads';
 import type { PhotoId } from './ids';
-import type { Ink, PhotoMeta, Unit } from './types';
+import type { Paper, PhotoMeta, Unit } from './types';
 import { TERMS } from './units';
 
 /** PDF points per unit: 72 to the inch, and for pixels, as many as print at `printAt` dpi. */
@@ -35,7 +35,10 @@ export async function renderPdf(
 ): Promise<{ blob: Blob; previews: number; missing: number }> {
   const { PDFDocument, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, rgb } =
     await import('pdf-lib');
-  const ink = (i: Ink) => (i === 'black' ? rgb(0, 0, 0) : rgb(1, 1, 1));
+  const ink = (paper: Paper) => {
+    const n = Number.parseInt(colorOf(paper).slice(1), 16);
+    return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  };
   const project = projectStore.project;
   const sheet = sheetOf(project);
   const pdf = await PDFDocument.create();
@@ -66,7 +69,7 @@ export async function renderPdf(
       w: r.w * pt,
       h: r.h * pt,
     });
-    const fill = (r: { x: number; y: number; w: number; h: number }, color: Ink) => {
+    const fill = (r: { x: number; y: number; w: number; h: number }, color: Paper) => {
       const b = box(r);
       page.drawRectangle({ x: b.x, y: b.y, width: b.w, height: b.h, color: ink(color) });
     };

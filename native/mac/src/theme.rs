@@ -3,8 +3,7 @@
 
 use gpui_kit::{Hsla, Rgba, WindowAppearance, rgb, rgba};
 
-/// The colors, in light or dark (all of the web app's tokens, some not drawn yet).
-#[allow(dead_code)]
+/// The colors, in light or dark, as the web app's tokens.
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
   pub bg: Hsla,
@@ -14,7 +13,6 @@ pub struct Theme {
   pub inset: Hsla,
   pub track: Hsla,
   pub divider: Hsla,
-  pub desk: Hsla,
   pub text: Hsla,
   pub muted: Hsla,
   pub hover: Hsla,
@@ -50,7 +48,6 @@ impl Theme {
       inset: c(rgb(0xe6e6e6)),
       track: c(rgba(0x00000014)),
       divider: c(rgb(0xc6c6c6)),
-      desk: c(rgb(0x787878)),
       text: c(rgb(0x1c1c1c)),
       muted: c(rgb(0x6b6b6b)),
       hover: c(rgba(0x0000000f)),

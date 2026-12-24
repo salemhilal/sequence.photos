@@ -15,6 +15,3 @@ interface ImportMetaEnv {
 
 /** The app's version from package.json, inlined by Vite at build time. */
 declare const __APP_VERSION__: string;
-
-/** Whether this is the Mac app's end-to-end test build (see src/platform/macos/e2e.ts). */
-declare const __E2E__: boolean;

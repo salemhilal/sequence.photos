@@ -2,10 +2,14 @@ import { cropPixels } from './crop';
 import { intersects, pageRect, pageSides, spreadLeft, spreadWidth, type Rect } from './geometry';
 import type { PhotoId } from './ids';
 import { allSpreads } from './spreads';
-import type { Ink, PageSide, PhotoBorder, PhotoMeta, Project, Sheet, Spread } from './types';
+import type { Ink, PageSide, Paper, PhotoBorder, PhotoMeta, Project, Sheet, Spread } from './types';
 
 /** How an ink is drawn. */
-export const INK_COLOR: Record<Ink, string> = { white: '#ffffff', black: '#000000' };
+const INK_COLOR: Record<Ink, string> = { white: '#ffffff', black: '#000000' };
+/** A page's or border's color, as `#rrggbb`. */
+export function colorOf(paper: Paper): string {
+  return paper === 'white' || paper === 'black' ? INK_COLOR[paper] : paper;
+}
 
 /**
  * What exports draw, worked out apart from drawing it. A plan says, for one output image,
@@ -70,7 +74,7 @@ export interface PagePlan {
   pxW: number;
   pxH: number;
   /** What's behind the photos. */
-  background: Ink;
+  background: Paper;
   /** Output pixels per unit: the page's, or less. */
   pxPerUnit: number;
   /** Back to front. Photos entirely off the image are left out. */

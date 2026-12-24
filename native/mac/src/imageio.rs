@@ -1,4 +1,4 @@
-//! Reading photos with macOS's ImageIO, as WebKit does in the Tauri app: any format the
+//! Reading photos with macOS's ImageIO, as WebKit does for the web app: any format the
 //! system reads (HEIC included), upright per its orientation, with its color profile.
 
 use std::io::Read;

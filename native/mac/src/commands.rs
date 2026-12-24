@@ -1,5 +1,4 @@
-//! Every command, with its shortcut and its place in the menu bar (`src/commands.ts`,
-//! `src/platform/macos/menu.ts`), and the document's commands: new, open, save.
+//! Every command, with its shortcut and its place in the menu bar (`src/commands.ts`), and the document's commands: new, open, save.
 
 use std::path::PathBuf;
 
@@ -301,11 +300,11 @@ impl Workspace {
       .on_action(cx.listener(|ws, _: &NudgeRightBig, _, cx| ws.arrow(1.0, 0.0, true, cx)))
       .on_action(cx.listener(|ws, _: &NudgeUpBig, _, cx| ws.arrow(0.0, -1.0, true, cx)))
       .on_action(cx.listener(|ws, _: &NudgeDownBig, _, cx| ws.arrow(0.0, 1.0, true, cx)))
-      .on_action(cx.listener(|ws, _: &AddPhotos, window, cx| ws.pick_photos(window, cx)))
-      .on_action(cx.listener(|ws, _: &NewProject, window, cx| ws.new_project(window, cx)))
-      .on_action(cx.listener(|ws, _: &OpenProject, window, cx| ws.pick_project(window, cx)))
-      .on_action(cx.listener(|ws, _: &SaveProject, window, cx| ws.save(false, window, cx)))
-      .on_action(cx.listener(|ws, _: &SaveProjectAs, window, cx| ws.save(true, window, cx)))
+      .on_action(cx.listener(|ws, _: &AddPhotos, _, cx| ws.pick_photos(cx)))
+      .on_action(cx.listener(|ws, _: &NewProject, _, cx| ws.new_project(cx)))
+      .on_action(cx.listener(|ws, _: &OpenProject, _, cx| ws.pick_project(cx)))
+      .on_action(cx.listener(|ws, _: &SaveProject, _, cx| ws.save(false, cx)))
+      .on_action(cx.listener(|ws, _: &SaveProjectAs, _, cx| ws.save(true, cx)))
       .on_action(cx.listener(|_, _: &Minimize, window, _| window.minimize_window()))
       .on_action(cx.listener(|_, _: &Zoom, window, _| window.zoom_window()))
       .on_action(cx.listener(|_, _: &ToggleFullScreen, window, _| window.toggle_fullscreen()))
@@ -346,20 +345,16 @@ impl Workspace {
       .on_action(
         cx.listener(|ws, _: &ShowExport, window, cx| ws.close_layout(window, cx, |ws, cx| ws.go_to(Page::Export, cx))),
       )
-      .on_action(cx.listener(|ws, _: &SaveProject, window, cx| ws.save(false, window, cx)))
-      .on_action(cx.listener(|ws, _: &SaveProjectAs, window, cx| ws.save(true, window, cx)))
+      .on_action(cx.listener(|ws, _: &SaveProject, _, cx| ws.save(false, cx)))
+      .on_action(cx.listener(|ws, _: &SaveProjectAs, _, cx| ws.save(true, cx)))
       // App-wide commands work over Layout, closing it first where they change the page.
       .on_action(cx.listener(|ws, _: &ShowLayout, window, cx| ws.close_layout(window, cx, |_, _| {})))
       .on_action(cx.listener(|ws, _: &ShowDesk, window, cx| ws.close_layout(window, cx, |_, _| {})))
+      .on_action(cx.listener(|ws, _: &AddPhotos, window, cx| ws.close_layout(window, cx, |ws, cx| ws.pick_photos(cx))))
       .on_action(
-        cx.listener(|ws, _: &AddPhotos, window, cx| ws.close_layout(window, cx, |ws, cx| ws.pick_photos_now(cx))),
+        cx.listener(|ws, _: &OpenProject, window, cx| ws.close_layout(window, cx, |ws, cx| ws.pick_project(cx))),
       )
-      .on_action(
-        cx.listener(|ws, _: &OpenProject, window, cx| ws.close_layout(window, cx, |ws, cx| ws.pick_project_now(cx))),
-      )
-      .on_action(
-        cx.listener(|ws, _: &NewProject, window, cx| ws.close_layout(window, cx, |ws, cx| ws.new_project_now(cx))),
-      )
+      .on_action(cx.listener(|ws, _: &NewProject, window, cx| ws.close_layout(window, cx, |ws, cx| ws.new_project(cx))))
       .on_action(cx.listener(|ws, _: &ToggleSidebar, _, cx| ws.toggle_sidebar(cx)))
       .on_action(cx.listener(|ws, _: &ToggleGuides, _, cx| {
         ws.ui.guides_hidden = !ws.ui.guides_hidden;
@@ -581,7 +576,7 @@ impl Workspace {
     self.apply(cx, |d| act::tidy_pile(d, &ids, visible));
   }
 
-  pub fn run_menu(&mut self, menu: &ContextMenu, action: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
+  pub fn run_menu(&mut self, menu: &ContextMenu, action: MenuAction, cx: &mut Context<Self>) {
     self.ui.context_menu = None;
     self.ui.menu_sub = false;
     let photo = match menu {
@@ -598,7 +593,6 @@ impl Workspace {
       MenuAction::Tidy => self.tidy(cx),
       MenuAction::DeskColor(c) => self.set_desk_color(c, cx),
       MenuAction::CustomColor => {
-        let _ = window;
         let weak = cx.entity().downgrade();
         let start = self.prefs.desk_color;
         let start = [(start >> 16) as u8, (start >> 8) as u8, start as u8];
@@ -690,11 +684,8 @@ impl Workspace {
 
   // Files.
 
-  pub fn pick_photos(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-    self.pick_photos_now(cx);
-  }
-
-  pub fn pick_photos_now(&mut self, cx: &mut Context<Self>) {
+  /// Choose photos (or folders of them) to add.
+  pub fn pick_photos(&mut self, cx: &mut Context<Self>) {
     let picked = cx.prompt_for_paths(PathPromptOptions {
       files: true,
       directories: true,
@@ -725,11 +716,8 @@ impl Workspace {
     }
   }
 
-  pub fn pick_project(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-    self.pick_project_now(cx);
-  }
-
-  pub fn pick_project_now(&mut self, cx: &mut Context<Self>) {
+  /// Choose a project file to open.
+  pub fn pick_project(&mut self, cx: &mut Context<Self>) {
     let picked = cx.prompt_for_paths(PathPromptOptions {
       files: true,
       directories: false,
@@ -949,14 +937,11 @@ impl Workspace {
     {
       self.prefs.document_bookmark = crate::bookmarks::bookmark(path).ok();
     }
-    self.prefs.recent.retain(|p| p != path);
-    self.prefs.recent.insert(0, path.to_path_buf());
-    self.prefs.recent.truncate(10);
     self.prefs.save();
   }
 
   /// Save to the project's file, or (as, or without one) to a new one.
-  pub fn save(&mut self, as_new: bool, _window: &mut Window, cx: &mut Context<Self>) {
+  pub fn save(&mut self, as_new: bool, cx: &mut Context<Self>) {
     self.save_then(as_new, cx, |_, _| {});
   }
 
@@ -1065,11 +1050,7 @@ impl Workspace {
   }
 
   /// A new, empty project (after asking, when this one's changes aren't in a file).
-  pub fn new_project(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-    self.new_project_now(cx);
-  }
-
-  pub fn new_project_now(&mut self, cx: &mut Context<Self>) {
+  pub fn new_project(&mut self, cx: &mut Context<Self>) {
     if self.posting() {
       return;
     }

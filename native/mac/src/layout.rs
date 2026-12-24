@@ -330,7 +330,7 @@ impl Workspace {
   }
 
   /// A number field's value, typed and committed.
-  pub fn field_committed(&mut self, field: Field, text: &str, _window: &mut Window, cx: &mut Context<Self>) {
+  pub fn field_committed(&mut self, field: Field, text: &str, cx: &mut Context<Self>) {
     match parse_number(text) {
       Some(n) => self.field_value(field, n, cx),
       None => cx.notify(),

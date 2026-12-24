@@ -184,8 +184,7 @@ impl Placements<'_> {
       .enumerate()
       .map(|(i, p)| self.item(p, &format!("{where_}.items[{i}]")))
       .collect::<Result<Vec<_>>>()?;
-    // White is the default, kept as none; an unknown color is too.
-    // White is none; any other color is kept.
+    // White is the default, kept as none; what isn't a color is too.
     let background = s
       .get("background")
       .and_then(Value::as_str)

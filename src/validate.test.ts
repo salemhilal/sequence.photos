@@ -172,6 +172,15 @@ describe('validateProject', () => {
     });
   });
 
+  describe('page colors', () => {
+    it('keeps any color, with white as none, and drops what isn’t one', () => {
+      const saved = (background: unknown) =>
+        allSpreads(check((d) => (d.layout.firstSpread.background = background))())[0]!.background;
+      expect(['black', '#1A2b3c', '#000000'].map(saved)).toEqual(['black', '#1a2b3c', 'black']);
+      expect(['white', '#ffffff', 'teal', '#12345', 7, undefined].map(saved)).toEqual(Array(6).fill(undefined));
+    });
+  });
+
   describe('settings', () => {
     it('needs a real page size, a known unit, and a resolution', () => {
       expect(check((d) => delete d.page)).toThrow(/page/);

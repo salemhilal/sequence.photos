@@ -26,8 +26,11 @@ export interface Crop {
   h: number;
 }
 
-/** The colors a page's background and a photo's border come in, for now. */
+/** The colors a photo's border comes in, for now. */
 export type Ink = 'white' | 'black';
+
+/** A page's color: white, black, or any other as `#rrggbb` (lowercase), which the Mac app sets. */
+export type Paper = Ink | `#${string}`;
 
 /**
  * A border drawn around a placed photo, outside its edges (the photo keeps its size), in the
@@ -65,7 +68,7 @@ interface SpreadOf<K extends string> {
   id: SpreadId;
   items: Placement[];
   /** The color behind its photos; none is white. */
-  background?: Ink;
+  background?: Paper;
 }
 export type FirstSpread = SpreadOf<'first'>;
 export type MiddleSpread = SpreadOf<'middle'>;

@@ -29,8 +29,6 @@ pub struct Prefs {
   pub document_bookmark: Option<Vec<u8>>,
   /// Whether it had unsaved changes when last seen.
   pub document_edited: bool,
-  /// Recently opened projects, newest first.
-  pub recent: Vec<PathBuf>,
   /// The server for posting to Instagram, chosen in Settings → Advanced ("": Sequence's).
   pub server_url: String,
 }
@@ -49,7 +47,6 @@ impl Default for Prefs {
       document: None,
       document_bookmark: None,
       document_edited: false,
-      recent: Vec::new(),
       server_url: String::new(),
     }
   }

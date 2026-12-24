@@ -169,6 +169,8 @@ describe('planPage with a background and borders', () => {
     expect(planPage(out, s, p.photos).background).toBe('white');
     allSpreads(p)[1]!.background = 'black';
     expect(planPage(outputPages(p, 'spread')[1]!, s, p.photos).background).toBe('black');
+    allSpreads(p)[1]!.background = '#1a2b3c';
+    expect(planPage(outputPages(p, 'spread')[1]!, s, p.photos).background).toBe('#1a2b3c');
   });
 
   it('gives a border in output pixels, around the whole placed photo', () => {

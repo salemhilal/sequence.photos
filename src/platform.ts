@@ -1,30 +1,30 @@
-import { download, pickFiles } from '../files';
-import { buildProjectFile, openProjectFile, PROJECT_ACCEPT, PROJECT_EXTENSION } from '../project';
-import { requestPersistence } from '../storage';
-import { projectStore } from '../store';
-import { ui } from '../ui';
-import { startOfflineSupport } from '../update';
-import { ZipTooLargeError } from '../zip';
-import type { Platform } from './types';
+import { download, pickFiles } from './files';
+import { buildProjectFile, openProjectFile, PROJECT_ACCEPT, PROJECT_EXTENSION } from './project';
+import { requestPersistence } from './storage';
+import { projectStore } from './store';
+import { ui } from './ui';
+import { startOfflineSupport } from './update';
+import { ZipTooLargeError } from './zip';
 
 /**
- * The website. Work lives in the browser's storage; exporting a project file is how
- * you keep a copy, and opening one replaces what's there.
+ * What the app asks of the browser. Work lives in the browser's storage; exporting a
+ * project file is how you keep a copy, and opening one replaces what's there.
  */
-export const platform: Platform = {
-  kind: 'browser',
-
-  start() {
+export const platform = {
+  /** Set up what's needed at startup. */
+  start(): void {
     startOfflineSupport();
     keepStorageOnceThereAreFiles();
   },
 
-  async saveFile(filename, make) {
+  /** Download a file the app makes, once `make` has made it. Resolves to whether it was saved. */
+  async saveFile(filename: string, make: () => Promise<Blob>): Promise<boolean> {
     download(await make(), filename);
     return true;
   },
 
-  async keepProject() {
+  /** Keep the project: export a copy of it. Resolves to whether it was kept. */
+  async keepProject(): Promise<boolean> {
     if (ui.get().busy || ui.get().importing) return false;
     if (!Object.keys(projectStore.project.photos).length) {
       ui.set({ notice: 'Add some photos before exporting.' });
@@ -40,20 +40,14 @@ export const platform: Platform = {
     }
   },
 
-  openProject() {
+  /** Choose a project file and open it. */
+  openProject(): void {
     if (ui.get().importing) return;
     pickFiles(PROJECT_ACCEPT, false, ([file]) => file && void openProjectFile(file));
   },
 
-  projectIsSafe: () => false,
-  projectReplaced() {},
-
-  openSignIn(url) {
-    location.assign(url);
-    return 'here';
-  },
-
-  onSignInReturn(finish) {
+  /** Call `finish` with an Instagram sign-in that's come back (its URL's fragment), if one has. */
+  onSignInReturn(finish: (fragment: string) => void): void {
     const { hash } = location;
     if (!/[#&]instagram(_error)?=/.test(hash)) return;
     // Out of the address bar right away (it's useless without this tab's verifier, but still).
@@ -61,20 +55,15 @@ export const platform: Platform = {
     finish(hash);
   },
 
-  // Other tabs see localStorage change on their own.
-  prefsChanged() {},
-
-  onPrefsChanged(reload) {
-    window.addEventListener('storage', reload);
-  },
-
-  setFullscreen(on) {
+  /** Make the window fullscreen, or not, to present the preview. */
+  setFullscreen(on: boolean): void {
     // Refused (an embedded page, say), it stays a full-window preview.
     if (on) void document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   },
 
-  watchFullscreen(change) {
+  /** Call `change` when the window goes in or out of fullscreen (also by the browser's own Esc); returns a stop. */
+  watchFullscreen(change: (on: boolean) => void): () => void {
     const onChange = () => change(document.fullscreenElement !== null);
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);

@@ -107,7 +107,7 @@ impl Workspace {
       None => {
         let s = cx.new(|cx| InputState::new(window, cx).default_value(text.clone()));
         let f = field.clone();
-        cx.subscribe_in(&s, window, move |ws, state, ev: &InputEvent, window, cx| {
+        cx.subscribe_in(&s, window, move |ws, state, ev: &InputEvent, _, cx| {
           if matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Blur) {
             let typed = state.read(cx).value().to_string();
             // Left as it was: committing the rounded number it shows would change the value.
@@ -115,7 +115,7 @@ impl Workspace {
               return;
             }
             ws.fields.shown.insert(f.clone(), typed.clone());
-            ws.field_committed(f.clone(), &typed, window, cx);
+            ws.field_committed(f.clone(), &typed, cx);
           }
         })
         .detach();

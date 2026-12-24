@@ -411,7 +411,7 @@ impl Workspace {
       root = root.child(self.render_context_menu(menu, &theme, cx));
     }
     if self.ui.quick_look.is_some() {
-      root = root.child(self.render_quick_look(&theme, cx));
+      root = root.child(self.render_quick_look(cx));
     }
     if self.ui.save_failed {
       root = root.child(
@@ -440,7 +440,7 @@ impl Workspace {
                 "Save to a file",
                 &theme,
                 true,
-                cx.listener(|ws, _, window, cx| ws.save(false, window, cx)),
+                cx.listener(|ws, _, _, cx| ws.save(false, cx)),
               )),
           ),
       );
@@ -634,7 +634,6 @@ impl Workspace {
         .tip("Settings (⌘,)", cx.entity().downgrade())
         .when(hints, |d| d.child(paint::shortcut_badge("⌘,", theme))),
       )
-      .child(div().hidden().child(terms.spreads))
   }
 
   fn render_status(&mut self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -975,7 +974,7 @@ impl Workspace {
         )
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .when(enabled, |d| {
-          d.on_click(cx.listener(move |ws, _, window, cx| ws.run_menu(&menu, action, window, cx)))
+          d.on_click(cx.listener(move |ws, _, _, cx| ws.run_menu(&menu, action, cx)))
         })
     };
     let mut list = div()
@@ -1038,7 +1037,7 @@ impl Workspace {
                 .border_color(theme.border_strong)
                 .when(on, |d| d.border_2().border_color(theme.accent))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |ws, _, window, cx| ws.run_menu(&m, MenuAction::DeskColor(c), window, cx))),
+                .on_click(cx.listener(move |ws, _, _, cx| ws.run_menu(&m, MenuAction::DeskColor(c), cx))),
             );
           }
           // Any other color: the system's color panel, with its eyedropper.
@@ -1056,7 +1055,7 @@ impl Workspace {
               .border_color(theme.border_strong)
               .child(svg().path(icon("pipette")).size(px(12.0)).text_color(theme.muted))
               .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-              .on_click(cx.listener(move |ws, _, window, cx| ws.run_menu(&m, MenuAction::CustomColor, window, cx))),
+              .on_click(cx.listener(move |ws, _, _, cx| ws.run_menu(&m, MenuAction::CustomColor, cx))),
           );
           row.into_any_element()
         }
@@ -1142,7 +1141,7 @@ impl Workspace {
   /// Quick Look (`QuickLook.tsx`): the photo at full size over everything. ← → browse
   /// several; click the image to see actual pixels (drag to look around), again to fit;
   /// click off it, Space, or Esc to close.
-  fn render_quick_look(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+  fn render_quick_look(&mut self, cx: &mut Context<Self>) -> AnyElement {
     let Some((ids, i)) = self.ui.quick_look.clone() else {
       return div().into_any_element();
     };
@@ -1287,7 +1286,7 @@ impl Workspace {
       }))
       .on_mouse_up(
         MouseButton::Left,
-        cx.listener(move |ws, ev: &MouseUpEvent, _, cx| {
+        cx.listener(move |ws, _: &MouseUpEvent, _, cx| {
           let Some((start, _, moved)) = ws.ui.ql.drag.take() else {
             return;
           };
@@ -1298,7 +1297,6 @@ impl Workspace {
             } else {
               let zoom = (1.0 / ws.ui.scale_factor).max(fit * 2.0) / fit;
               let (cx_, cy_) = (area.x + area.w / 2.0, area.y + area.h / 2.0);
-              let _ = ev;
               // The point clicked, from the image's center, scaled, then moved back under the pointer.
               let (ox, oy) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
               ws.ui.ql.zoomed = true;
@@ -1342,7 +1340,6 @@ impl Workspace {
         ));
       }
     }
-    let _ = theme;
     // It fades in as it opens.
     el.with_animation("quick-look-in", crate::motion::ease(crate::motion::POP), |el, t| {
       el.opacity(t)

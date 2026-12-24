@@ -1,7 +1,6 @@
 //! Security-scoped bookmarks. In the App Sandbox the app may only use files the user
 //! picked (or double-clicked), and only until it quits; a bookmark gets that access back
-//! on the next launch (and follows the file if it moved). The same calls as the Tauri
-//! app's (`src-tauri/src/lib.rs`), so bookmarks it saved stay readable.
+//! on the next launch (and follows the file if it moved).
 
 use std::path::{Path, PathBuf};
 

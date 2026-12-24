@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commands, commandTitle, matches, shortcutAccelerator, shortcutLabel } from './commands';
-import { titleCase } from './platform/macos/menu';
+import { commands, commandTitle, matches, shortcutLabel } from './commands';
 import { isMac } from './input';
 
 describe('commands', () => {
@@ -25,30 +24,10 @@ describe('commands', () => {
     expect(labels).toEqual(isMac ? ['⌘I', '⇧⌘E', '⌘,', '⇧⌘Z', ''] : ['Ctrl+I', 'Ctrl+Shift+E', 'Ctrl+,', 'Ctrl+Y', '']);
   });
 
-  it('gives menu accelerators for modifier shortcuts, and none for plain keys', () => {
-    expect(shortcutAccelerator('addPhotos')).toBe('CmdOrCtrl+I');
-    expect(shortcutAccelerator('importProject')).toBe('CmdOrCtrl+O');
-    expect(shortcutAccelerator('export')).toBe('CmdOrCtrl+Shift+E');
-    expect(shortcutAccelerator('settings')).toBe('CmdOrCtrl+,');
-    expect(shortcutAccelerator('deleteSelection')).toBeUndefined();
-    expect(shortcutAccelerator('newProject')).toBeUndefined();
-  });
-
-  it('names commands for the platform, in sentence case', () => {
+  it('names commands in sentence case', () => {
     expect(commandTitle('exportProject')).toBe('Save project');
     expect(commandTitle('importProject')).toBe('Open project…');
     expect(commandTitle('addPhotos')).toBe('Add photos…');
-  });
-
-  it('gives the website no Save As', () => {
-    expect(commands.saveAs.bindings).toEqual([]);
-  });
-
-  it('title-cases names for the Mac menu bar', () => {
-    expect(titleCase('Add photos…')).toBe('Add Photos…');
-    expect(titleCase('Take the tour')).toBe('Take the Tour');
-    expect(titleCase('Export for InDesign…')).toBe('Export for InDesign…');
-    expect(titleCase('Save as…')).toBe('Save As…');
   });
 });
 
@@ -76,11 +55,10 @@ describe('page shortcuts (⌥⌘1–⌥⌘3)', () => {
     expect(matches(preview, press('™', 'Digit2', { metaKey: false, ctrlKey: false }))).toBe(false);
   });
 
-  it('cover the three pages, labeled and in the menus with Option', () => {
+  it('cover the three pages, labeled with Option', () => {
     expect(['showDesk', 'preview', 'showExport'].map((id) => shortcutLabel(id as keyof typeof commands))).toEqual(
       ['1', '2', '3'].map((n) => (isMac ? `⌥⌘${n}` : `Ctrl+Alt+${n}`)),
     );
-    expect(shortcutAccelerator('showExport')).toBe('CmdOrCtrl+Alt+3');
   });
 
   it('leave other shortcuts alone when Option is held', () => {
@@ -96,6 +74,5 @@ describe('Layout’s shortcut (⌥⌘P)', () => {
     expect(matches(layout, { key: 'π', code: 'KeyP', altKey: true, shiftKey: false, ...mod })).toBe(true);
     expect(matches(layout, { key: 'p', code: 'KeyP', altKey: false, shiftKey: false, ...mod })).toBe(false);
     expect(shortcutLabel('layout')).toBe(isMac ? '⌥⌘P' : 'Ctrl+Alt+P');
-    expect(shortcutAccelerator('layout')).toBe('CmdOrCtrl+Alt+P');
   });
 });

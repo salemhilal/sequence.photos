@@ -30,6 +30,6 @@ Dropping a project on the desk opens it. Plain `.zip` files with the same conten
 
 In the Mac app, projects are documents: `.photo-sequence` files open with a double-click,
 File → Save keeps the project in its file, and the window's title shows unsaved changes. The
-app runs in the App Sandbox (`src-tauri/Entitlements.plist`), so it can use only the files the
+app runs in the App Sandbox (`native/mac/bundle/Entitlements.plist`), so it can use only the files the
 user picks or opens, and keeps bookmarks to them so a project can still be saved after a
 restart.

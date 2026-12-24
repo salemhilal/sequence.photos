@@ -18,7 +18,6 @@ use sequence_core::{PhotoId, PhotoMeta, Project};
 use crate::imageio;
 use crate::photo_cache::{self, Decode, PhotoCache};
 
-/// The open project's photos on disk, and their display copies in memory.
 /// Why the library's project couldn't be loaded.
 #[derive(Debug, PartialEq)]
 pub enum Unloadable {
@@ -395,8 +394,7 @@ impl Library {
     Ok(project)
   }
 
-  /// Write the project and its photos to a project file (through a temporary file beside
-  /// it, so a failed save leaves the old one).
+  /// Write the project and its photos to a project file (see `save_file_at`).
   #[cfg(test)]
   pub fn save_file(&self, path: &Path, project: &Project, exported_at: &str) -> io::Result<()> {
     Library::save_file_at(&self.dir, path, project, exported_at, |_| {})

@@ -1,7 +1,6 @@
-# The Mac app written in Rust with GPUI: an experiment, next to the Tauri app in
-# src-tauri/. `core` is the project model and everything that doesn't draw a window (it
+# The Mac app, in Rust with GPUI. `core` is the project model and everything that doesn't draw a window (it
 # builds for wasm32 too, so the website could use it one day); `mac` is the app.
-# See docs/proposals/gpui-mac.md.
+# See README.md.
 
 [workspace]
 resolver = "3"

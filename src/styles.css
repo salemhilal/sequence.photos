@@ -573,32 +573,6 @@ a.btn {
   box-shadow: var(--raise);
   color: var(--text);
 }
-/* Mac app: the toolbar is the title bar, with the traffic lights at its left. */
-.native-app .toolbar {
-  position: relative;
-  /* The lights end 74 pt in; content starts 20 pt after them. */
-  padding-left: 94px;
-}
-/*
- * Quick Look covers the window, traffic lights too: its header is the toolbar's height, so
- * the lights sit in line with its text and buttons, not above them.
- */
-.native-app .quick-look-head {
-  box-sizing: border-box;
-  height: 42px;
-  padding-block: 0;
-  padding-left: 94px;
-}
-/* The Mac app's document name, after the traffic lights (the pages' switcher is centered). */
-.window-title {
-  max-width: 28%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-  /* Clicks fall through to the toolbar, which moves the window. */
-  pointer-events: none;
-}
 .wordmark {
   font-family: var(--mono);
   font-size: 11px;
@@ -1780,30 +1754,6 @@ body.col-resizing * {
 /* Settings */
 .settings {
   width: 460px;
-}
-/* The Mac app's Settings window: the same tabs and settings, filling the window. */
-.settings-window {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--panel);
-}
-.settings-window .settings-body {
-  flex: 1;
-  min-height: 0;
-}
-.window-foot {
-  flex: none;
-  height: 24px;
-  margin: 0;
-  padding: 0 10px;
-  border-top: 1px solid var(--divider);
-  background: var(--bg);
-  color: var(--muted);
-  font: 11px/24px var(--mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .tabs {
   flex: none;

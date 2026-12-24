@@ -34,7 +34,7 @@ On a Mac (macOS 14 or later), you also need:
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    ```
    The installer adds `~/.cargo/bin` to your shell's `PATH`; open a new terminal after it
-   finishes (`cargo --version` should work). If `npm run app:dev` says it can't find `cargo`,
+   finishes (`cargo --version` should work). If `npm run mac:dev` says it can't find `cargo`,
    add this to `~/.zshrc`:
    ```bash
    export PATH="$HOME/.cargo/bin:$PATH"
@@ -43,9 +43,9 @@ On a Mac (macOS 14 or later), you also need:
 Then:
 
 ```bash
-npm run app:dev    # run it, reloading on changes (the first build takes a few minutes)
-npm run test:app   # the end-to-end test: open, save, relaunch, and sandboxed
-npm run app:build  # a local build → src-tauri/target/release/bundle/macos/
+npm run mac:dev    # run it (the first build takes a few minutes)
+npm run mac:check  # its format, lints, and tests
+npm run mac:build  # a local build → native/target/release/Sequence.app
 ```
 
 Local builds are ad-hoc signed and sandboxed like the App Store's, so they need no Apple
@@ -57,14 +57,15 @@ Nothing to set up: releases come from GitHub. See [releasing.md](releasing.md).
 
 ## Building for the App Store locally (optional)
 
-Only needed to upload without GitHub, with `npm run app:store`. It needs:
+Only needed to upload without GitHub, with `UPLOAD=1 npm run mac:store`. It needs:
 
 - **Full Xcode** (from the App Store), for the upload tool. The Command Line Tools aren't
   enough.
+- **Rust's Intel and Apple silicon targets**: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 - **The Apple Distribution and Mac Installer Distribution certificates** in your keychain.
   Get them from Xcode → Settings → Accounts → Manage Certificates.
 - **The app's Mac App Store provisioning profile**, downloaded from developer.apple.com →
-  Profiles, saved as `src-tauri/embedded.provisionprofile`. It's kept out of Git.
+  Profiles, saved as `native/mac/bundle/embedded.provisionprofile`. It's kept out of Git.
 - **An App Store Connect API key**, to upload as well as build: set
   `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER`, and `APP_STORE_API_KEY_PATH`. Without
   one, it builds the `.pkg` for you to upload with Transporter.

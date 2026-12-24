@@ -5,9 +5,8 @@ description: Retake Sequence's screenshots (App Store, README, landing page) fro
 
 # Screenshots
 
-`npm run screenshots` (`scripts/screenshots.mjs`; its header says how) takes every screenshot
-from the Mac app's interface as it is now, in the dark theme, on a Mac (it resizes with
-`sips`). The project is "City Walks": the six photos in `assets/screenshots/`, three on the
+`npm run screenshots` (`scripts/screenshots.mjs`; its header says how, and what it needs) runs
+the Mac app itself on a made-up project and captures its window, in the dark theme. The project is "City Walks": the six photos in `assets/screenshots/`, three on the
 desk and three in a four-page book; the last shot makes it a 4:5 Instagram carousel. It
 writes:
 
@@ -19,15 +18,15 @@ writes:
 
 ## Steps
 
-1. Run it: `npm run screenshots`. `--only desk,preview` retakes some (matched against the
+1. Tell the user it's about to run: windows come to the front for half a minute, and a key or
+   click then would change a shot. Then `npm run screenshots` (`-- --out <folder>` to look
+   first, writing nothing in the repository). `--only desk,preview` retakes some (matched against the
    names: desk, spread, preview, quick, export, instagram).
 2. Look at every PNG (downscale with `sips -Z 1440` to a scratch folder first) before
    committing: nothing cut off, no warnings or empty states that weren't meant, the traffic
-   lights clear of the toolbar's content, text legible.
-3. If the UI changed shape (a class name, a page, a store), fix the script rather than
-   editing images: it reaches into the app through its own modules (served under
-   `/@fs/<repo>/src/`, so the script shares the app's module instances; plain `/src/...`
-   would load second copies).
+   lights in color (the window was in front), the title without "Edited", text legible.
+3. To show something else, change the script's project or what the app opens with (the
+   variables in `native/mac/src/debug.rs`) rather than editing images.
 4. If a shot was added, removed, or reordered: the landing page's `<img>`s and captions in
    `site/index.html` match the four `landing-*` files; App Store Connect takes up to 10.
 5. Commit the images with the script change (if any).
@@ -38,7 +37,7 @@ writes:
   them large (about 3,600 px on the long side, JPEG quality 90, never enlarged), and update
   `PHOTOS` and the layout in the script. Never other photos, the user's other files, or the
   Mac app's real data.
-- The script uses a throwaway browser profile; it doesn't touch the dev server's data on
-  :5175 or anything else.
+- The script gives the app a throwaway home folder and no network; it never touches the real
+  app's data.
 - App Store screenshots must show the app as it ships: don't stage features that aren't in
   the build.

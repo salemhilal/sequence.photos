@@ -2,9 +2,9 @@ import { cropOf } from './crop';
 import { folioLabel } from './actions';
 import { getImage, type StoredImage } from './db';
 import type { PhotoId } from './ids';
-import { platform } from '#platform';
+import { platform } from './platform';
 import { DEFAULT_QUALITY, exportPxPerUnit, perOf, type ExportOptions } from './exportOptions';
-import { fitPixels, INK_COLOR, itemsOn, outputPages, planPage, type OutputPage, type PagePlan } from './renderPlan';
+import { colorOf, fitPixels, itemsOn, outputPages, planPage, type OutputPage, type PagePlan } from './renderPlan';
 import { allSpreads, sheetOf } from './spreads';
 import { projectStore } from './store';
 import type { PhotoMeta, Project } from './types';
@@ -15,7 +15,7 @@ import { createZip, type ZipInput } from './zip';
 /** Said after an export that had to use some photos' display copies (originals that wouldn't decode here). */
 export const PREVIEWS_NOTICE = "Some photos couldn't be read at full size, so their previews were used.";
 /**
- * The most pixels one canvas or decoded photo holds: Safari (the Mac app) refuses more
+ * The most pixels one canvas or decoded photo holds: Safari refuses more
  * than about 16.7 million.
  */
 const MAX_PIXELS = 16_000_000;
@@ -32,7 +32,7 @@ export async function renderPage(
   const canvas = new OffscreenCanvas(plan.pxW, plan.pxH);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No 2D canvas');
-  ctx.fillStyle = INK_COLOR[plan.background];
+  ctx.fillStyle = colorOf(plan.background);
   ctx.fillRect(0, 0, plan.pxW, plan.pxH);
   ctx.imageSmoothingQuality = 'high';
   let missing = 0;
@@ -41,7 +41,7 @@ export async function renderPage(
     // The border first, under the photo: a frame around it, at its stacking order.
     if (d.border) {
       const b = d.border.width;
-      ctx.fillStyle = INK_COLOR[d.border.color];
+      ctx.fillStyle = colorOf(d.border.color);
       ctx.fillRect(d.placed.x - b, d.placed.y - b, d.placed.w + 2 * b, d.placed.h + 2 * b);
     }
     const photo = photos[d.photoId];
@@ -89,7 +89,7 @@ export async function decodePhoto(
   const h = placedH / crop.h;
   // Decoded at its placed size, but never past the photo's own resolution (an enlarged
   // photo has no more detail to give, so drawing it larger loses nothing), nor past about
-  // 16 megapixels, which Safari (the Mac app) refuses. A photo scaled far past its page
+  // 16 megapixels, which Safari refuses. A photo scaled far past its page
   // would otherwise decode huge, mostly for the parts cropped off.
   const own = Math.min(1, meta.pxW / w, meta.pxH / h);
   const k = Math.min(own, Math.sqrt(MAX_PIXELS / (w * h)));

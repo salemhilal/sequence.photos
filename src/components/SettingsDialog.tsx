@@ -1,5 +1,4 @@
 import { useId, useState } from 'react';
-import { platform } from '#platform';
 import { Dialog } from './Dialog';
 import type { ThemePref } from '../theme';
 import { closeModal, setShortcutBadges, setStatusBar, setTheme, ui } from '../ui';
@@ -7,7 +6,6 @@ import { isMac } from '../input';
 import { DeskColorPicker } from './DeskColorPicker';
 import { Segmented } from './Segmented';
 import { Tabs } from './Tabs';
-import { WindowFoot } from './WindowFoot';
 import { InstagramSetting } from './settings/InstagramSetting';
 import { ServerSetting } from './settings/ServerSetting';
 import { TestImagesSetting } from './settings/TestImagesSetting';
@@ -27,27 +25,16 @@ function ThemePicker({ labelledBy }: { labelledBy: string }) {
 type Tab = 'general' | 'accounts' | 'advanced';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'general', label: 'General' },
-  // Instagram, and on the website, the browser's storage.
-  { value: 'accounts', label: platform.kind === 'browser' ? 'Instagram & storage' : 'Instagram' },
+  { value: 'accounts', label: 'Instagram & storage' },
   { value: 'advanced', label: 'Advanced' },
 ];
 
-/** The app's own preferences, as a dialog (the website); the project's page setup is in Layout. */
+/** The app's own preferences, as a dialog; the project's page setup is in Layout. */
 export function SettingsDialog() {
   return (
     <Dialog title="Settings" onClose={closeModal} className="settings">
       <SettingsPanel />
     </Dialog>
-  );
-}
-
-/** The app's own preferences in a window of their own (the Mac app's Settings window). */
-export function SettingsWindow() {
-  return (
-    <div className="settings-window">
-      <SettingsPanel />
-      <WindowFoot />
-    </div>
   );
 }
 
@@ -127,7 +114,7 @@ function GeneralSettings() {
   );
 }
 
-/** Instagram, and on the website, how the browser keeps the project. */
+/** Instagram, and how the browser keeps the project. */
 function AccountSettings() {
   return (
     <>
@@ -136,15 +123,12 @@ function AccountSettings() {
         <InstagramSetting />
       </section>
 
-      {/* A browser concern: the Mac app's storage isn't the browser's. */}
-      {platform.kind === 'browser' && (
-        <section className="setting">
-          <h3>Storage</h3>
-          <div className="setting-controls">
-            <StorageRow />
-          </div>
-        </section>
-      )}
+      <section className="setting">
+        <h3>Storage</h3>
+        <div className="setting-controls">
+          <StorageRow />
+        </div>
+      </section>
     </>
   );
 }

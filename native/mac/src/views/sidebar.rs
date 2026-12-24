@@ -3,14 +3,14 @@
 
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use sequence_core::Arrangement;
 use sequence_core::actions::{DropTarget, folio_label, is_movable};
 use sequence_core::geometry::{Rect, sheet_extent};
 use sequence_core::resolution::{placed_soft, soft_label};
 use sequence_core::units::terms;
-use sequence_core::{Arrangement, PageSide};
 
+use super::icon_button;
 use super::paint::{SpreadPicture, Tip as _, boxed, x};
-use super::{icon_button, paint};
 use crate::assets::MONO;
 use crate::theme::Theme;
 use crate::workspace::{Cell, Workspace};
@@ -518,8 +518,6 @@ impl Workspace {
         }),
       );
 
-    let _ = PageSide::Whole;
-    let _ = paint::x;
     div()
       .absolute()
       .left(x(r.x))
@@ -629,20 +627,21 @@ fn row_icon(
   click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
   let hover = theme.text;
+  let group = SharedString::from(format!("{id}-icon"));
   div()
     .id(id)
+    .group(group.clone())
     .flex()
     .items_center()
     .justify_center()
     .w(px(20.0))
     .h(px(20.0))
-    .text_color(theme.muted)
-    .hover(move |s| s.text_color(hover))
     .child(
       svg()
         .path(crate::assets::icon(name))
         .size(x(size))
-        .text_color(theme.muted),
+        .text_color(theme.muted)
+        .group_hover(group, move |s| s.text_color(hover)),
     )
     .on_click(click)
 }

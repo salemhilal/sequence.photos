@@ -1,12 +1,13 @@
 #!/bin/sh
-# Builds Sequence.app from the GPUI app: the binary, Info.plist, the icons, and the
+# Builds Sequence.app: the binary, Info.plist, the icons, and the
 # sandbox entitlements, signed so it runs in the App Sandbox like the App Store build.
 #
 #   native/scripts/bundle.sh                 debug build, this Mac's architecture, ad-hoc signed
 #   RELEASE=1 native/scripts/bundle.sh       release build
 #   UNIVERSAL=1 RELEASE=1 …                  Apple silicon and Intel
 #   SIGN_IDENTITY="Apple Development: …" …   sign with a real identity
-#   IDENTIFIER=io.salem.PhotobookSequencer … the shipping identifier (default: the experiment's)
+#   IDENTIFIER=io.salem.PhotobookSequencer … the App Store app's identifier (default: one of
+#                                    its own, so local builds never touch that app's data)
 #   ENTITLEMENTS=… PROFILE=…                 the App Store build's (see app-store.sh)
 #
 # Prints the app's path.
@@ -39,7 +40,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$out/Sequence" "$app/Contents/MacOS/Sequence"
 sed -e "s/__IDENTIFIER__/$identifier/" -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" \
   mac/bundle/Info.plist > "$app/Contents/Info.plist"
-cp ../src-tauri/icons/icon.icns ../src-tauri/icons/Assets.car "$app/Contents/Resources/"
+cp mac/bundle/icons/icon.icns mac/bundle/icons/Assets.car "$app/Contents/Resources/"
 if [ -n "${PROFILE:-}" ]; then cp "$PROFILE" "$app/Contents/embedded.provisionprofile"; fi
 
 codesign --force --options runtime --timestamp=none \

@@ -2,8 +2,8 @@ import type { PhotoId } from './ids';
 import { useEffect } from 'react';
 import { deleteFromProject, deleteSpreads, importPhotos } from './actions';
 import { copyPhotos, duplicateAndSelect } from './clipboard';
-import { hasMod, isMac, isTextField, isTyping, MOD_LABEL } from './input';
-import { platform } from '#platform';
+import { hasMod, isMac, isTyping, MOD_LABEL } from './input';
+import { platform } from './platform';
 import { pickFiles } from './files';
 import { newProject } from './project';
 import { projectStore } from './store';
@@ -12,8 +12,8 @@ import { deskCovered, goToPage, leaveTour, openModal, toggleGuides, toggleModal,
 
 /**
  * Every command in one table. Each has its name, bindings, when it applies, and what
- * it does; the key handler, the hold-⌘ hints, and both menus (the website's File menu,
- * the Mac app's menu bar) read from here, so adding a command is one entry.
+ * it does; the key handler, the hold-⌘ hints, and the File menu read from here, so adding
+ * a command is one entry. (The Mac app has its own, native/mac/src/commands.rs.)
  *
  * (The spread editor, preview, and open menus handle their own keys while they're open.)
  */
@@ -45,11 +45,8 @@ interface Command {
   run: (e?: KeyboardEvent) => void | false;
   /** Overrides the label derived from the first binding. */
   label?: string;
-  /**
-   * Its name in menus, in sentence case (the Mac app's menu bar title-cases it). Give
-   * both where the website and the app word it differently.
-   */
-  title?: string | Record<'browser' | 'macos', string>;
+  /** Its name in menus, in sentence case. */
+  title?: string;
 }
 
 export function addPhotos(): void {
@@ -101,14 +98,14 @@ export const commands = {
     run: addPhotos,
   },
   importProject: {
-    title: { browser: 'Open project…', macos: 'Open…' },
+    title: 'Open project…',
     bindings: [{ key: 'o', mod: true }],
     scope: 'app',
     inFields: true,
     run: () => platform.openProject(),
   },
   exportProject: {
-    title: { browser: 'Save project', macos: 'Save' },
+    title: 'Save project',
     bindings: [{ key: 's', mod: true }],
     scope: 'app',
     inFields: true,
@@ -117,20 +114,9 @@ export const commands = {
       void platform.keepProject();
     },
   },
-  // Only where there are project files to save to (the Mac app).
-  saveAs: {
-    title: 'Save as…',
-    bindings: platform.keepProjectAs ? [{ key: 's', mod: true, shift: true }] : [],
-    scope: 'app',
-    inFields: true,
-    run: () => {
-      leaveTour();
-      void platform.keepProjectAs?.();
-    },
-  },
   // PDF, images, InDesign, or Instagram, chosen on the Export page.
   export: {
-    title: { browser: 'Export…', macos: 'Export…' },
+    title: 'Export…',
     bindings: [{ key: 'e', mod: true, shift: true }],
     scope: 'app',
     inFields: true,
@@ -149,7 +135,7 @@ export const commands = {
   // The page's size and guides, over the page as the spread editor is. ⌥⌘P, as InDesign's
   // Document Setup.
   layout: {
-    title: { browser: 'Layout', macos: 'Layout…' },
+    title: 'Layout',
     bindings: [{ key: 'p', mod: true, alt: true }],
     scope: 'app',
     inFields: true,
@@ -162,11 +148,10 @@ export const commands = {
     bindings: [{ key: ',', mod: true }],
     scope: 'app',
     inFields: true,
-    // Its own window in the Mac app; a dialog on the website.
-    run: () => (platform.openSettings ? platform.openSettings() : toggleModal('settings')),
+    run: () => toggleModal('settings'),
   },
   toggleSidebar: { bindings: [{ key: 'b', mod: true }], scope: 'app', inFields: true, run: toggleSidebar },
-  // Not mid-crop (the menu bar's Undo gets here without a key): the crop is one step, after it.
+  // Not mid-crop: the crop is one step, after it.
   undo: {
     title: 'Undo',
     bindings: [{ key: 'z', mod: true }],
@@ -234,7 +219,7 @@ export const commands = {
     run: nudgeSelection,
   },
   about: {
-    title: { browser: 'About…', macos: 'About Sequence' },
+    title: 'About…',
     bindings: [],
     scope: 'app',
     run: () => openModal('about'),
@@ -244,41 +229,14 @@ export const commands = {
 
 export type CommandId = keyof typeof commands;
 
-/** A command's name for menus on this platform (sentence case). */
+/** A command's name for menus (sentence case). */
 export function commandTitle(id: CommandId): string {
-  const t = (commands[id] as Command).title ?? id;
-  return typeof t === 'string' ? t : t[platform.kind === 'macos' ? 'macos' : 'browser'];
+  return (commands[id] as Command).title ?? id;
 }
 
 /** Run a command from a menu or button. */
 export function runCommand(id: CommandId): void {
   (commands[id] as Command).run();
-}
-
-/**
- * Run a command chosen from the Mac app's menu bar. Shortcuts reach the page first, so
- * this runs for clicks, and for shortcuts the page left alone: those typed in a text
- * field, which get the field's own editing (e.g. its undo) instead. Returns whether it ran.
- */
-export function runFromMenu(id: CommandId, textFallback?: () => void): boolean {
-  const c: Command = commands[id];
-  if (isTextField(document.activeElement) && !c.inFields) {
-    textFallback?.();
-    return false;
-  }
-  if (c.scope === 'desk' && deskCovered()) return false;
-  c.run();
-  return true;
-}
-
-/** The shortcut as a native menu accelerator, e.g. "CmdOrCtrl+Shift+P"; none for plain keys like Delete. */
-export function shortcutAccelerator(id: CommandId): string | undefined {
-  const b = (commands[id] as Command).bindings[0];
-  // Menus would take plain keys (Delete, Escape, arrows) away from text fields.
-  if (!b?.mod) return undefined;
-  return ['CmdOrCtrl', b.alt && 'Alt', b.shift === true && 'Shift', b.key.length === 1 ? b.key.toUpperCase() : b.key]
-    .filter(Boolean)
-    .join('+');
 }
 
 /** Whether a key event is a binding's combination (exported for tests). */

@@ -13,7 +13,7 @@ vi.mock('./db', () => {
 
 import { putOnPage } from './actions';
 import { deleteImage, getImage, putImage } from './db';
-import { platform } from '#platform';
+import { platform } from './platform';
 import { importProject, isProjectFile, newProject, ProjectFileError } from './project';
 import { lockPage, ui } from './ui';
 import { projectStore, emptyProject } from './store';

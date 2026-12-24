@@ -2,7 +2,7 @@
 //! order and saved together as a ZIP. The platform draws each page from its plan; this
 //! works out the plans, the names, the archive, and what to say afterwards.
 
-use std::io::{self, Cursor, Write};
+use std::io::{self, Write};
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -141,25 +141,10 @@ impl<W: Write + io::Seek> ZipOut<W> {
   }
 }
 
-/// Files as a ZIP, compressed (PNGs shrink a little; JPEGs are stored as they are).
-pub fn write_zip(files: &[(String, Vec<u8>)]) -> io::Result<Vec<u8>> {
-  let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-  for (name, data) in files {
-    let method = if name.ends_with(".jpg") {
-      CompressionMethod::Stored
-    } else {
-      CompressionMethod::Deflated
-    };
-    zip
-      .start_file(name, SimpleFileOptions::default().compression_method(method))
-      .map_err(io::Error::other)?;
-    zip.write_all(data)?;
-  }
-  Ok(zip.finish().map_err(io::Error::other)?.into_inner())
-}
-
 #[cfg(test)]
 mod tests {
+  use std::io::Cursor;
+
   use super::*;
   use crate::render_plan::{Per, output_pages};
 
@@ -183,8 +168,10 @@ mod tests {
 
   #[test]
   fn zips() {
-    let bytes = write_zip(&[("01.png".into(), vec![1, 2, 3]), ("02.jpg".into(), vec![4])]).expect("zips");
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("reads");
+    let mut out = ZipOut::new(Cursor::new(Vec::new()));
+    out.add("01.png", &[1, 2, 3]).expect("adds");
+    out.add("02.jpg", &[4]).expect("adds");
+    let mut zip = zip::ZipArchive::new(out.finish().expect("zips")).expect("reads");
     assert_eq!(zip.len(), 2);
     assert_eq!(zip.by_index(1).expect("a file").name().expect("a name"), "02.jpg");
   }

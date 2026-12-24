@@ -27,6 +27,12 @@ Switching to frames breaks spreads into pages, each photo going with the page th
 center; going back, frame 1 becomes the first page and the rest pair into spreads. Photos
 with less detail than the resolution asks for are marked.
 
+## Page colors
+
+Each spread or frame has a background: white, or in the Mac app any color (the spread editor,
+with no photo selected). The website shows and exports it but doesn't set it; the iPhone app
+sets white or black, and reads other colors as white. InDesign files leave it out.
+
 ## Guides
 
 Layout → Guides sets up the guides photos snap to, on every spread and mirrored on facing
@@ -58,7 +64,8 @@ Clicking a guide highlights its settings. Guides can be hidden for now (not save
 | Quick Look               | Space                               |
 | Undo, redo               | ⌘Z, ⇧⌘Z (Ctrl+Y)                    |
 
-The code is the source of truth (`src/commands.ts`; the menus in `src/components/Menu.tsx` and `src/platform/macos/menu.ts`).
+The code is the source of truth: `src/commands.ts` for the website, `native/mac/src/commands.rs`
+for the Mac app and its menu bar.
 
 ## The tour
 

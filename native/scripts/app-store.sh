@@ -1,11 +1,13 @@
 #!/bin/sh
-# Builds the GPUI app's Mac App Store package, as scripts/app-store.mjs does for the Tauri
-# app: universal, sandboxed, signed with the App Store identity and the app's provisioning
+# Builds the Mac App Store package: universal, sandboxed, signed with the App Store identity and the app's provisioning
 # profile, in a signed installer package. Then, with an App Store Connect API key in the
-# environment, checks it with Apple (VALIDATE=1, the default) or uploads it (UPLOAD=1).
+# environment, has Apple check it, or uploads it with UPLOAD=1.
 #
-# Needs the same certificates and profile as the Tauri app's build:
-#   PROFILE   the Mac App Store profile (default: src-tauri/embedded.provisionprofile)
+# Needs, in this Mac's keychain, an "Apple Distribution" and a "3rd Party Mac Developer
+# Installer" (Mac Installer Distribution) certificate, and Rust's Apple silicon and Intel
+# targets. From the environment:
+#   PROFILE             the Mac App Store provisioning profile (default:
+#                       native/mac/bundle/embedded.provisionprofile, kept out of git)
 #   IDENTIFIER          default io.salem.PhotobookSequencer (the profile's)
 #   BUILD_NUMBER        CFBundleVersion (default: commit count)
 #   APP_STORE_API_KEY_ID, APP_STORE_API_ISSUER, APP_STORE_API_KEY_PATH (optional)
@@ -19,7 +21,7 @@ app_identity=$(identity "Apple Distribution")
 [ -n "$app_identity" ] || app_identity=$(identity "3rd Party Mac Developer Application")
 installer_identity=$(identity "3rd Party Mac Developer Installer")
 [ -n "$installer_identity" ] || installer_identity=$(identity "Mac Installer Distribution")
-profile=${PROFILE:-../src-tauri/embedded.provisionprofile}
+profile=${PROFILE:-mac/bundle/embedded.provisionprofile}
 identifier=${IDENTIFIER:-io.salem.PhotobookSequencer}
 [ -n "$app_identity" ] || { echo "Needs an Apple Distribution certificate." >&2; exit 1; }
 [ -n "$installer_identity" ] || { echo "Needs a Mac Installer Distribution certificate." >&2; exit 1; }

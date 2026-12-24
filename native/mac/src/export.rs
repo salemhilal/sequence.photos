@@ -395,11 +395,18 @@ impl Workspace {
     cx.notify();
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<(usize, usize)>();
     let task = cx.background_executor().spawn(async move {
+      let writable = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .is_ok();
       let made = job(&path, &mut |done, total| {
         let _ = tx.unbounded_send((done, total));
       });
-      // A failed export leaves no half-written file behind.
-      if made.is_none() {
+      // A failed export leaves no half-written file behind. (One that couldn't be written to
+      // at all is as it was, so it's left alone.)
+      if made.is_none() && writable {
         let _ = std::fs::remove_file(&path);
       }
       made

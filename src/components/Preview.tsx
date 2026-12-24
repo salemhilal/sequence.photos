@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { platform } from '#platform';
+import { platform } from '../platform';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { useElementSize, usePageStatus, useWindowEvent } from '../hooks';
 import { useProject } from '../store';

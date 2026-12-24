@@ -2,9 +2,10 @@
 
 Sequence is a tool for sequencing photos into a book (spreads of facing pages) or a run of
 frames (slides, an Instagram carousel), and exporting them as a PDF, images, an InDesign file,
-or an Instagram post. It's a React + TypeScript web app at sequence.photos, also shipped as a
-Tauri Mac app (WebKit) on the App Store. The iPhone app is native (SwiftUI, in `ios/`), frames only. Instagram posting goes through a Cloudflare Worker in
-`server/`, a separate package with its own README, tests, and deploy.
+or an Instagram post. It's three apps that share a project format: a React + TypeScript web app
+at sequence.photos (`src/`), a native Mac app on the App Store (Rust and GPUI, `native/`), and a
+native iPhone app (SwiftUI, `ios/`), frames only. Instagram posting goes through a Cloudflare
+Worker in `server/`, a separate package with its own README, tests, and deploy.
 
 What the app does, from the user's side, is in `docs/agent-context/` by topic (the product,
 projects and storage, exports); `README.md` covers building, running, and testing.
@@ -18,16 +19,16 @@ npm run test:e2e       # web interaction tests (Playwright: Chromium and WebKit;
 npm run build          # type-check and build
 npm run lint           # oxlint
 npm run format:check   # prettier
-npm run test:app       # Mac app end to end (builds Tauri; a few minutes)
 npm run check          # secrets, format, lint, types, unit tests in one
-npm run app:dev        # the Mac app, reloading on changes
+npm run mac:dev        # the Mac app (a debug build; mac:build makes Sequence.app)
+npm run mac:check      # the Mac app's format, clippy, and tests
 npm run server:check   # the server's checks (server:dev, server:test, …)
 # the native iPhone app: cd ios && xcodegen generate, then xcodebuild test -scheme Sequence (ios/README.md)
 ```
 
 Run tests, build, lint, and format before calling work done; run `test:e2e` when the UI's
-behavior changes (add or update a spec in `e2e/` for new interactions), and `test:app` too
-when the Mac app, saving, or exports change. The first `test:e2e` needs
+behavior changes (add or update a spec in `e2e/` for new interactions), and `mac:check` when
+`native/` or `shared/` changes. The first `test:e2e` needs
 `npx playwright install chromium webkit`. The server is checked from `server/` (`npm test` there).
 
 ## Where things are
@@ -43,10 +44,15 @@ when the Mac app, saving, or exports change. The first `test:e2e` needs
   crop mode is `src/components/CropFrame.tsx`.
 - `src/renderPlan.ts`: what every export draws, in output pixels; `src/pdf.ts`,
   `src/rasterExport.ts`, `src/idml.ts`, `src/instagramImage.ts` draw from it.
-- `src/platform/`: web vs Mac vs iPhone differences (`#platform` import).
+- `src/platform.ts`: what the web app asks of the browser (downloads, fullscreen, offline).
+- `native/`: the Mac app (`native/README.md`). `native/core` ports the TypeScript's model,
+  geometry, render plan, and export logic, and must match `shared/goldens/`, which
+  `src/goldens.test.ts` writes (`UPDATE_GOLDENS=1` rewrites them): change both together.
+  `native/mac` is the app: its state and gestures in `workspace/`, its views in `views/`.
 - `ios/`: the native iPhone app (SwiftUI; `ios/README.md`). Its model reads and writes the
   same project JSON; `shared/fixtures/` are projects both apps' tests read, so a change to
-  `src/schema.ts` means changing `ios/Sequence/Model/Project.swift` and the fixtures too.
+  `src/schema.ts` means changing `ios/Sequence/Model/Project.swift`, `native/core/src/schema.rs`,
+  and the fixtures too.
 - `docs/testing.md`: the manual and automated checklist. Update it with any behavior change.
 - `docs/proposals/`: design proposals and plans (layout model, print and color).
 - `site/`: the website's pages (landing, `app/`, privacy, support), the landing page's code
@@ -60,13 +66,14 @@ when the Mac app, saving, or exports change. The first `test:e2e` needs
 - Strict TypeScript: no `any`, no non-null assertions outside tests.
 - Match the surrounding code's style and comment density: a short doc comment on each export
   saying what it is and why, in plain words.
-- UI copy is plain, short, and in sentence case. The Mac menu bar title-cases command names
-  itself.
+- UI copy is plain, short, and in sentence case (title case in the Mac menu bar), and the same
+  in the web and Mac apps.
+- Rust: two-space indents (`rustfmt.toml`), clippy clean with warnings as errors.
 - Pure logic gets unit tests (vitest runs in Node: no canvas, no DOM unless a file opts into
   happy-dom); keep logic out of components where it can be (e.g. `statusText`, `wheeled`).
   Interactions get Playwright specs in `e2e/` (WebKit tests use a profile on disk: an
-  ephemeral one won't store photos). The Mac app's own behavior (files, windows, fullscreen)
-  is covered by `test:app`.
+  ephemeral one won't store photos). The Mac app's logic is tested in Rust, beside each file;
+  its window (menus, dragging, fullscreen) is checked by hand (`docs/testing.md`).
 - Web and Mac skew is accepted: the user base is small, so a format change shouldn't block a
   merge (one line in the PR is enough).
 

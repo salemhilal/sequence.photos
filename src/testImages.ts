@@ -131,8 +131,7 @@ export async function makeTestImages(count: number, onProgress: (done: number) =
 
 /**
  * Make `count` test images and add them to the desk, with progress in the status bar. Not
- * while photos are being added (as Add photos), which the Mac app's Settings window, asking
- * from afar, can't see.
+ * while photos are being added (as Add photos).
  */
 export async function addTestImages(count: number): Promise<void> {
   if (ui.get().importing) return;

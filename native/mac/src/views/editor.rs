@@ -43,7 +43,6 @@ impl Workspace {
     let spread = all[index];
     let sheet = project.sheet();
     let arrangement = project.layout.arrangement();
-    let u = units(sheet.unit);
 
     // The panel, in the page's pixels (main's top is 0), and its parts in window pixels.
     let panel = Rect::new(MARGIN, MARGIN, main.w - 2.0 * MARGIN, main.h - 2.0 * MARGIN);
@@ -297,7 +296,6 @@ impl Workspace {
       cx,
     );
     let strip_el = self.render_strip(Rect::new(0.0, panel.h - STRIP_H, panel.w, STRIP_H), theme, cx);
-    let _ = u;
 
     div()
       .id("editor-backdrop")
@@ -662,9 +660,9 @@ impl Workspace {
     );
     let mut pile: Vec<_> = project.pile.iter().collect();
     pile.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
-    // Where each photo sits along the row (after about this much for the label), so the
-    // strip stops scrolling at its end and photos out of view are only room, not pictures.
-    const LABEL_W: f64 = 110.0;
+    // Where each photo sits along the row, so the strip stops scrolling at its end and photos
+    // out of view are only room, not pictures (with a little spare on each side).
+    const SPARE: f64 = 100.0;
     let widths: Vec<f64> = pile
       .iter()
       .map(|p| {
@@ -674,17 +672,17 @@ impl Workspace {
         })
       })
       .collect();
-    let content_w = 24.0 + LABEL_W + widths.iter().map(|w| w + 8.0).sum::<f64>();
+    let content_w = 24.0 + widths.iter().map(|w| w + 8.0).sum::<f64>();
     self.ui.strip_scroll = self.ui.strip_scroll.min((content_w - r.w).max(0.0));
     let scroll = self.ui.strip_scroll;
-    let mut at = 12.0 + LABEL_W;
+    let mut at = 12.0;
     for (p, w) in pile.into_iter().zip(widths) {
       if !project.photos.contains_key(&p.photo_id) {
         continue;
       }
       let left = at - scroll;
       at += w + 8.0;
-      if left + w < -2.0 * LABEL_W || left > r.w + LABEL_W {
+      if left + w < -SPARE || left > r.w + SPARE {
         row = row.child(div().flex_none().w(x(w)).h(x(h)));
         continue;
       }

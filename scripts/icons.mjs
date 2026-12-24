@@ -5,14 +5,16 @@
 //   assets/icon/      PNG renders of the drawings (the app icon on the macOS grid, and as
 //                     full-bleed squares for places that want an opaque square, like Meta's
 //                     app settings), and AppIcon.icon, the Mac icon as an Icon Composer file
-//   src-tauri/icons/  the Mac app's icons: Assets.car (light and dark, macOS 26 and later)
-//                     and the light icon for older macOS and the other bundle formats
+//   native/mac/bundle/icons/  the Mac app's icons: Assets.car (light and dark, macOS 26 and
+//                     later) and icon.icns, the light one, for older macOS
 //   site/public/      the website's favicon (light and dark) and its home-screen icons
 //   ios/Sequence/Assets.xcassets/AppIcon.appiconset/  the iPhone app's icon
 //
 // Where an icon can't follow the light or dark appearance, it's the light one.
-// Rendering uses the Tauri CLI; Assets.car needs Xcode (for actool), and is skipped without it.
+// It runs on a Mac: Chromium (Playwright's) renders, and macOS's own tools make the rest.
+// Assets.car needs Xcode (for actool), and is skipped without it.
 
+import { chromium } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,12 +48,18 @@ function rounded(svg) {
     );
 }
 
-/** Renders an SVG to a size×size PNG at `out`. */
-function png(svg, size, out) {
-  const dir = mkdtempSync(join(tmp, 'png-'));
-  writeFileSync(join(dir, 'in.svg'), svg);
-  execFileSync('npx', ['tauri', 'icon', join(dir, 'in.svg'), '-o', dir, '-p', String(size)], { stdio: 'ignore' });
-  copyFileSync(join(dir, `${size}x${size}.png`), out);
+const browser = await chromium.launch();
+const page = await browser.newPage();
+
+/** Renders an SVG to a size×size PNG at `out`, transparent where it's empty. */
+async function png(svg, size, out) {
+  await page.setViewportSize({ width: size, height: size });
+  const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  await page.setContent(
+    `<style>body{margin:0}img{display:block;width:${size}px;height:${size}px}</style><img src="${src}">`,
+  );
+  await page.locator('img').evaluate((img) => img.decode());
+  await page.screenshot({ path: out, omitBackground: true });
 }
 
 /**
@@ -110,7 +118,7 @@ function assetCatalog() {
   if (spawnSync('xcrun', ['--find', 'actool']).status !== 0) {
     const xcode = '/Applications/Xcode.app/Contents/Developer';
     if (!existsSync(xcode)) {
-      console.warn('No Xcode, so src-tauri/icons/Assets.car (the light and dark Mac icon) was left as it was.');
+      console.warn('No Xcode, so native/mac/bundle/icons/Assets.car (the light and dark Mac icon) was left as it was.');
       return;
     }
     env = { ...env, DEVELOPER_DIR: xcode };
@@ -135,27 +143,28 @@ function assetCatalog() {
     ],
     { env, stdio: 'ignore' },
   );
-  copyFileSync(join(out, 'Assets.car'), 'src-tauri/icons/Assets.car');
+  copyFileSync(join(out, 'Assets.car'), 'native/mac/bundle/icons/Assets.car');
 }
 
-/** The Tauri bundle's icons (icns for macOS before 26, and the rest), from the light drawing. */
-function bundleIcons() {
-  const dir = mkdtempSync(join(tmp, 'bundle-'));
-  writeFileSync(join(dir, 'in.svg'), LIGHT);
-  execFileSync('npx', ['tauri', 'icon', join(dir, 'in.svg'), '-o', dir], { stdio: 'ignore' });
-  for (const f of ['32x32.png', '128x128.png', '128x128@2x.png', 'icon.icns', 'icon.ico', 'icon.png']) {
-    copyFileSync(join(dir, f), join('src-tauri/icons', f));
+/** The Mac app's icon.icns (for macOS before 26), from the light drawing. */
+async function icns() {
+  const dir = join(mkdtempSync(join(tmp, 'icns-')), 'icon.iconset');
+  mkdirSync(dir);
+  for (const size of [16, 32, 128, 256, 512]) {
+    await png(LIGHT, size, join(dir, `icon_${size}x${size}.png`));
+    await png(LIGHT, size * 2, join(dir, `icon_${size}x${size}@2x.png`));
   }
+  execFileSync('iconutil', ['-c', 'icns', dir, '-o', 'native/mac/bundle/icons/icon.icns']);
 }
 
 /**
  * The iPhone app's icon, from the light drawing cut to a full-bleed square: iOS rounds the
  * corners itself, and wants no transparency.
  */
-function iosIcon() {
+async function iosIcon() {
   const dir = mkdtempSync(join(tmp, 'ios-'));
   const flat = join(dir, 'in.png');
-  png(square(LIGHT), 1024, flat);
+  await png(square(LIGHT), 1024, flat);
   // Through JPEG and back, which drops the alpha channel the App Store refuses in an app icon.
   const jpeg = join(dir, 'in.jpg');
   execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '100', flat, '--out', jpeg], {
@@ -170,22 +179,25 @@ try {
     ['light', LIGHT],
     ['dark', DARK],
   ]) {
-    png(svg, 1024, `assets/icon/sequence-${look}.png`);
-    png(square(svg), 1024, `assets/icon/sequence-${look}-square.png`);
+    await png(svg, 1024, `assets/icon/sequence-${look}.png`);
+    await png(square(svg), 1024, `assets/icon/sequence-${look}-square.png`);
   }
-  png(body(FAVICON_LIGHT), 512, 'assets/icon/favicon-light.png');
-  png(body(FAVICON_DARK), 512, 'assets/icon/favicon-dark.png');
+  await png(body(FAVICON_LIGHT), 512, 'assets/icon/favicon-light.png');
+  await png(body(FAVICON_DARK), 512, 'assets/icon/favicon-dark.png');
   iconComposer();
   assetCatalog();
-  bundleIcons();
-  iosIcon();
+  await icns();
+  await iosIcon();
 
   writeFileSync('site/public/favicon.svg', favicon());
-  png(square(LIGHT), 180, 'site/public/apple-touch-icon.png');
-  png(rounded(LIGHT), 192, 'site/public/icons/icon-192.png');
-  png(rounded(LIGHT), 512, 'site/public/icons/icon-512.png');
-  png(square(LIGHT), 512, 'site/public/icons/maskable-512.png');
-  console.log("Icons written to assets/icon/, src-tauri/icons/, the iPhone app's AppIcon set, and site/public/.");
+  await png(square(LIGHT), 180, 'site/public/apple-touch-icon.png');
+  await png(rounded(LIGHT), 192, 'site/public/icons/icon-192.png');
+  await png(rounded(LIGHT), 512, 'site/public/icons/icon-512.png');
+  await png(square(LIGHT), 512, 'site/public/icons/maskable-512.png');
+  console.log(
+    "Icons written to assets/icon/, native/mac/bundle/icons/, the iPhone app's AppIcon set, and site/public/.",
+  );
 } finally {
+  await browser.close();
   rmSync(tmp, { recursive: true, force: true });
 }

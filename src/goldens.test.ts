@@ -29,7 +29,7 @@ import { allSpreads, sheetOf } from './spreads';
 import type { Project, Sheet } from './types';
 
 /**
- * Golden files for the GPUI Mac app's Rust port (native/core): what this code makes from a
+ * Golden files for the Mac app's Rust port (native/core): what this code makes from a
  * set of inputs, as JSON in shared/goldens/, which the Rust tests must match. This test
  * fails when the TypeScript makes something different from the files, so a change here
  * shows up there; `UPDATE_GOLDENS=1 npx vitest run src/goldens.test.ts` rewrites them.
@@ -174,6 +174,17 @@ function schemaInputs(): [string, unknown][] {
           ...today.layout,
           firstSpread: { kind: 'first', id: 's1', items: [], background: 'white' },
           lastSpread: { kind: 'last', id: 's2', items: [], background: 'teal' },
+        },
+      }),
+    ],
+    [
+      'page colors',
+      at({
+        layout: {
+          ...today.layout,
+          firstSpread: { kind: 'first', id: 's1', items: [], background: '#1A2b3c' },
+          spreads: [{ kind: 'middle', id: 's3', items: [], background: '#FFFFFF' }],
+          lastSpread: { kind: 'last', id: 's2', items: [], background: '#000000' },
         },
       }),
     ],

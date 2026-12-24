@@ -28,8 +28,8 @@ function appSlash(req: IncomingMessage, res: ServerResponse, next: () => void): 
  * Policy allows only the site's own scripts (plus the hashes of the pages' inline
  * scripts, computed here, so they never go stale) and network requests only to the site,
  * Instagram's API, and Sequence's servers from .env, or a server on this computer for
- * development (Settings → Advanced). It guards the Instagram token the app keeps. The Mac
- * app has its own, in src-tauri/tauri.conf.json. Inline styles: React's style props.
+ * development (Settings → Advanced). It guards the Instagram token the app keeps.
+ * Inline styles: React's style props.
  */
 function securityHeaders(env: Record<string, string>, inlineScripts: string[]): string {
   const hashes = inlineScripts.map((code) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
@@ -98,8 +98,6 @@ function webSecurityHeaders(mode: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  // `--mode app` builds for the native Mac app (see src-tauri), which has no service worker;
-  const app = mode === 'app';
   let resolved: ResolvedConfig;
   return {
     // The website's pages are in site/; the app's code in src/, and .env, at the repository's root.
@@ -112,8 +110,6 @@ export default defineConfig(({ mode }) => {
       // to reload (see src/update.ts), so a new version never interrupts work. It's the
       // app's alone (/app/): the landing and privacy pages are plain web pages.
       VitePWA({
-        // The Mac app has no service worker (its code is never started there; see main.tsx).
-        disable: app,
         registerType: 'prompt',
         injectRegister: false,
         filename: 'app/sw.js',
@@ -171,19 +167,10 @@ export default defineConfig(({ mode }) => {
         configureServer: (server) => void server.middlewares.use(appSlash),
         configurePreviewServer: (server) => void server.middlewares.use(appSlash),
       },
-      // The website only: the Mac app's policy is in src-tauri/tauri.conf.json.
-      ...(app ? [] : [webSecurityHeaders(mode)]),
+      webSecurityHeaders(mode),
     ],
-    // Where the website and the Mac app differ (see src/platform/types.ts): each build
-    // gets its own implementation, so the app's code is never part of the website.
     resolve: {
       alias: [
-        {
-          find: '#platform',
-          replacement: fileURLToPath(
-            new URL(app ? './src/platform/macos/index.ts' : './src/platform/browser.ts', import.meta.url),
-          ),
-        },
         // The app's page (site/app/index.html) loads /src/main.tsx: the repository's src/,
         // outside Vite's root.
         { find: /^\/src\//, replacement: `${resolve(repo, 'src')}/` },
@@ -193,35 +180,26 @@ export default defineConfig(({ mode }) => {
       outDir: dist,
       emptyOutDir: true,
       rollupOptions: {
-        // The website: a landing page (/), the app (/app/), a privacy policy (/privacy/, which
-        // the Mac app links to), and a support page (/support/). The Mac app is just the app.
-        input: app
-          ? resolve(site, 'app/index.html')
-          : {
-              landing: resolve(site, 'index.html'),
-              app: resolve(site, 'app/index.html'),
-              privacy: resolve(site, 'privacy/index.html'),
-              support: resolve(site, 'support/index.html'),
-            },
+        // A landing page (/), the app (/app/), a privacy policy (/privacy/, which the Mac and
+        // iPhone apps link to), and a support page (/support/).
+        input: {
+          landing: resolve(site, 'index.html'),
+          app: resolve(site, 'app/index.html'),
+          privacy: resolve(site, 'privacy/index.html'),
+          support: resolve(site, 'support/index.html'),
+        },
       },
     },
-    // site/public/ is the website's (its icons, share image, and old service worker's
-    // remover); the Mac app uses none of it. See scripts/check-app-bundle.mjs.
-    publicDir: app ? false : 'public',
     // Pre-bundle lucide-react with React up front; discovering it mid-session
     // can load it against a second copy of React ("Invalid hook call").
     optimizeDeps: { include: ['lucide-react'] },
     // Inlined at build time; see src/env.d.ts.
     define: {
       __APP_VERSION__: JSON.stringify(version),
-      // The Mac app's end-to-end test build (npm run test:app).
-      __E2E__: JSON.stringify(process.env.PBS_E2E_BUILD === '1'),
     },
     // `npm run dev`: the address the development Instagram client (INSTAGRAM.clients in
-    // src/config.ts) and server know. The Mac app's dev UI uses its own (--port 5176).
+    // src/config.ts) and server know.
     server: { port: 5175, strictPort: true },
-    // Tauri's dev server output reads better without Vite clearing the terminal.
-    clearScreen: false,
     test: {
       root: repo,
       environment: 'node',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { disconnectInstagram, useConnectInstagram, useInstagram } from '../../instagram';
 
-/** Connect an Instagram account to post to: on the website, or from the Mac app through the browser. */
+/** Connect an Instagram account to post to. */
 export function InstagramSetting() {
   const connection = useInstagram();
   const { connect, busy, message } = useConnectInstagram();
@@ -34,7 +34,7 @@ export function InstagramSetting() {
       </button>
       {/* What the button has to say takes the description's place. */}
       {message ? (
-        <p className={`help${message.warn ? ' warn' : ''}`}>{message.text}</p>
+        <p className="help warn">{message}</p>
       ) : (
         <p className="help">
           {expired

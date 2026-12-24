@@ -11,7 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use super::paint::{SpreadPicture, boxed, x};
 use crate::assets::MONO;
 use crate::theme::Theme;
-use crate::workspace::Workspace;
+use crate::workspace::{Workspace, redraw_at_rest};
 
 /// Preview's buttons on its dark stage (`.preview .btn`): light text on a faint fill.
 fn dark_button(
@@ -123,29 +123,9 @@ impl Workspace {
         if !was {
           cx.notify();
         }
-        // Hide the controls once the pointer rests: one timer, which waits again for as long
-        // as the pointer moved meanwhile (not a timer per move).
+        // Hide the controls once the pointer rests.
         if !was {
-          cx.spawn(async move |this, cx| {
-            let mut wait = IDLE;
-            loop {
-              cx.background_executor().timer(wait).await;
-              let rest = this.update(cx, |ws, cx| {
-                let since = ws.ui.preview_moved.map_or(IDLE, |t| t.elapsed());
-                if since >= IDLE {
-                  cx.notify();
-                  None
-                } else {
-                  Some(IDLE - since)
-                }
-              });
-              match rest {
-                Ok(Some(more)) => wait = more,
-                _ => break,
-              }
-            }
-          })
-          .detach();
+          redraw_at_rest(IDLE, |ui| ui.preview_moved, cx);
         }
       }));
     // The spread, drawn in a layer of its own that slides in from the side it was turned to.

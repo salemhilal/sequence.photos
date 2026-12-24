@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../update', () => ({ startOfflineSupport: () => undefined }));
-const { platform } = await import('./browser');
+vi.mock('./update', () => ({ startOfflineSupport: () => undefined }));
+const { platform } = await import('./platform');
 
 describe('the website’s Instagram sign-in return', () => {
   it('hands over the fragment, and takes it out of the address first', () => {

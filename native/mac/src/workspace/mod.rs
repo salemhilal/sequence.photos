@@ -24,6 +24,7 @@ use sequence_core::{PhotoId, Project, SpreadId};
 
 pub use frames::{Cell, EditorFrame, Frames};
 pub use gestures::{Drag, SNAP_PX, Source, Surface};
+pub use navigation::redraw_at_rest;
 
 use crate::crop::Cropping;
 use crate::fields::Fields;
@@ -39,14 +40,6 @@ pub enum Page {
   Desk,
   Preview,
   Export,
-}
-
-/// The dialogs over a page (to come: Settings, About).
-#[allow(dead_code)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Modal {
-  Settings,
-  About,
 }
 
 /// A right-click menu, where it opened.
@@ -76,7 +69,6 @@ pub struct Ui {
   pub editor_selected: Option<PhotoId>,
   pub editor_view: DeskView,
   pub page: Page,
-  pub modal: Option<Modal>,
   pub view: DeskView,
   pub sidebar_scroll: f64,
   /// When the sidebar last scrolled (its count shows a moment).
@@ -156,7 +148,6 @@ impl Default for Ui {
       editor_selected: None,
       editor_view: FITTED,
       page: Page::Desk,
-      modal: None,
       view: DeskView::default(),
       sidebar_scroll: 0.0,
       sidebar_scrolled: None,
@@ -792,7 +783,6 @@ impl Workspace {
       self.ui.preview_index = i;
     }
     self.ui.page = page;
-    self.ui.modal = None;
     self.ui.presenting = false;
     cx.notify();
   }
