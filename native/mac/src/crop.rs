@@ -267,7 +267,7 @@ impl Workspace {
           Surface::Editor => units(self.project().page.unit).min_photo,
         };
         // Shift keeps the shape it has; a shape from the bar is kept anyway.
-        let keep = ratio.or(mods.shift.then(|| frame0.w / frame0.h));
+        let keep = ratio.or(mods.shift.then_some(frame0.w / frame0.h));
         let o = CropDrag {
           ratio: keep,
           min,
