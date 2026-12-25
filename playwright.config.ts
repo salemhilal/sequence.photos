@@ -2,9 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * The web app's interaction tests (npm run test:e2e): pages, the status bar, Settings, the
- * spread editor, and the like, driven in Chromium and in WebKit (the Mac app's engine).
+ * spread editor, and the like, driven in Chromium and in WebKit.
  * They run against the dev server on a port of their own, so a running `npm run dev` isn't
- * disturbed. The Mac app's own end-to-end test is `npm run test:app`.
+ * disturbed.
  */
 const PORT = 5181;
 

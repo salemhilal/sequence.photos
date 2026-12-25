@@ -192,7 +192,7 @@ describe('connectInstagram', () => {
   it('keeps this tab’s sign-in and goes to Instagram', async () => {
     const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
     const { connectInstagram } = await load(null);
-    expect(await connectInstagram()).toEqual({ opened: 'here' });
+    expect(await connectInstagram()).toBeNull();
     const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY)!) as Record<string, string>;
     expect(pending.server).toBe(SERVER_URL);
     expect(pending.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -205,7 +205,7 @@ describe('connectInstagram', () => {
     setUrl('https://elsewhere.example/');
     const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
     const { connectInstagram } = await load(null);
-    expect(await connectInstagram()).toEqual({ error: expect.stringMatching(/can’t be connected from this address/) });
+    expect(await connectInstagram()).toMatch(/can’t be connected from this address/);
     expect(assign).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
   });

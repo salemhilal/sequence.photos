@@ -1,6 +1,5 @@
 import { toPhotoId } from './ids';
 import { allSpreads } from './spreads';
-import { platform } from '#platform';
 import { produce } from 'immer';
 import { putOnPage } from './actions';
 import { DESK_PPI } from './deskGeometry';
@@ -81,16 +80,9 @@ export const TOUR_STEPS: TourStep[] = [
     page: 'export',
   },
   {
-    ...(platform.kind === 'macos'
-      ? {
-          title: 'Save your project',
-          body: `File → Save keeps your project, photos and all, in one file. Double-click it to pick up where you left off. Hold ${MOD} to see every shortcut.`,
-        }
-      : {
-          title: 'Keep a copy',
-          body: `Browsers can clear what sites store, so save your project now and then (File → Save project). It keeps the photos and layout in one file. Hold ${MOD} to see every shortcut.`,
-          target: '.toolbar .menu > .btn',
-        }),
+    title: 'Keep a copy',
+    body: `Browsers can clear what sites store, so save your project now and then (File → Save project). It keeps the photos and layout in one file. Hold ${MOD} to see every shortcut.`,
+    target: '.toolbar .menu > .btn',
   },
 ];
 
@@ -146,7 +138,7 @@ let restoreProject: (() => void) | null = null;
 let before: Pick<UiState, 'view' | 'sidebarOpen'> | null = null;
 
 export function startTour(): void {
-  // Not over a project that's being opened (say, the file that launched the Mac app).
+  // Not over a project that's being opened.
   if (ui.get().tour !== null || ui.get().busy || ui.get().importing) return;
   tourSeenPref.save(true);
   for (const [name, url] of SAMPLES) showUrl(`tour-${name}`, url);

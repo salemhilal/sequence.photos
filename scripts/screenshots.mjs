@@ -1,315 +1,210 @@
 // Takes the app's screenshots (npm run screenshots): the App Store's, the README's, and the
-// landing page's, from the Mac app's interface with the six photos in assets/screenshots/.
+// landing page's, of the Mac app itself, with the six photos in assets/screenshots/.
 //
-// It runs the Mac build's web side (vite --mode app, on :5176) in headless Chromium at
-// 1440 × 900 pt @2x, with Tauri stubbed out and the window's traffic lights drawn in, so
-// the shots look like the app without driving it. Writes:
+// It builds the Mac app (a debug build, which can be told what to open with: see
+// native/mac/src/debug.rs), and for each shot runs it on a made-up project in a home folder
+// of its own, and captures its window. It never touches the app's real data, or the mouse.
+// Writes:
 //   docs/app-store/1-desk.png … 6-instagram.png   2880 × 1800, for App Store Connect
 //   docs/screenshot.jpg                        the desk, for the README
 //   site/landing/landing-*.jpg                 2000 × 1250, the landing page's four
-// Resizing uses sips, so it runs on a Mac. `--only desk,preview` takes some of them.
+// It needs a Mac with a Retina screen at least 1440 × 932 pt, and Screen Recording allowed
+// for the terminal (System Settings → Privacy & Security). Leave the Mac alone for the half
+// minute it runs: the windows come to the front, where a key or click would change a shot,
+// and one behind another app's has gray traffic lights. `--only desk,preview` takes some
+// of them; `--out <folder>` writes only the PNGs, there, to look at first.
 
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 
-const PORT = 5176;
-/** Where the dev server serves src/ from: the app's own URLs, so imports here share its modules. */
-const SRC_URL = `/@fs${fileURLToPath(new URL('../src/', import.meta.url))}`;
-const APP_URL = `http://localhost:${PORT}/app/index.html`;
+const APP = resolve('native/target/debug/Sequence');
+/** The window's size, in points: 2880 × 1800 on a Retina screen. */
+const [W, H] = [1440, 900];
 /** The photos, assets/screenshots/<name>.jpg: large, so none is shown bigger than it is. */
 const PHOTOS = ['lily', 'taxi', 'dancers', 'hand', 'reflections', 'window'];
-const PHOTOS_DIR = fileURLToPath(new URL('../assets/screenshots/', import.meta.url));
-/** The shots, in the App Store's order, and which of them the landing page shows (as what). */
-const SHOTS = [
-  { name: '1-desk', landing: 'landing-desk' },
-  { name: '2-spread-editor', landing: 'landing-spreads' },
-  { name: '3-preview', landing: 'landing-preview' },
-  { name: '4-quick-look' },
-  { name: '5-export' },
-  { name: '6-instagram', landing: 'landing-instagram' },
-];
-const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
-const wanted = (name) => !only || only.some((o) => name.includes(o));
 
-// Stands in for Tauri: every call succeeds and does nothing (no files were opened at launch).
-const TAURI_STUB = `
-  window.__TAURI_INTERNALS__ = {
-    metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-    transformCallback: (cb) => { const id = Math.floor(Math.random() * 1e9); window['_' + id] = cb; return id; },
-    unregisterCallback: () => {},
-    convertFileSrc: (p) => p,
-    invoke: async (cmd) => {
-      if (cmd === 'take_opened_files' || cmd === 'take_opened_links') return [];
-      if (cmd.startsWith('plugin:menu|new')) return [1, 'm'];
-      if (cmd === 'plugin:event|listen') return 1;
-      if (cmd === 'open_bookmark' || cmd === 'read_project') throw 'none';
-      return null;
+/** The shots, in the App Store's order: what the app opens with, and the landing page's name for it. */
+const SHOTS = [
+  { name: '1-desk', env: { SEQUENCE_SELECT: 'reflections' }, landing: 'landing-desk' },
+  { name: '2-spread-editor', env: { SEQUENCE_OPEN_EDITOR: '1' }, landing: 'landing-spreads' },
+  { name: '3-preview', env: { SEQUENCE_OPEN_PREVIEW: '1' }, landing: 'landing-preview' },
+  { name: '4-quick-look', env: { SEQUENCE_OPEN_QUICK_LOOK: 'reflections,window,hand' } },
+  { name: '5-export', env: { SEQUENCE_OPEN_EXPORT: 'pdf', SEQUENCE_EXPORT_PAGE: '1' } },
+  { name: '6-instagram', env: { SEQUENCE_OPEN_EXPORT: 'instagram' }, carousel: true, landing: 'landing-instagram' },
+];
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const only = arg('--only')?.split(',');
+const wanted = SHOTS.filter(({ name }) => !only || only.some((o) => name.includes(o)));
+const out = arg('--out') ?? 'docs/app-store';
+
+const sips = (...args) => execFileSync('sips', args, { encoding: 'utf8' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const work = mkdtempSync(join(tmpdir(), 'sequence-shots-'));
+
+/** Each photo's size, from its file. */
+const photos = Object.fromEntries(
+  PHOTOS.map((id) => {
+    const info = sips('-g', 'pixelWidth', '-g', 'pixelHeight', `assets/screenshots/${id}.jpg`);
+    const [pxW, pxH] = [/pixelWidth: (\d+)/, /pixelHeight: (\d+)/].map((r) => Number(r.exec(info)[1]));
+    return [id, { id, name: `${id}.jpg`, pxW, pxH }];
+  }),
+);
+
+let nextZ = 1;
+/** A photo centered in a box, as large as fits. */
+function fitted(id, box) {
+  const { pxW, pxH } = photos[id];
+  const k = Math.min(box.w / pxW, box.h / pxH);
+  const [w, h] = [pxW * k, pxH * k];
+  return { photoId: id, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, z: nextZ++ };
+}
+
+/** The project: "City Walks", a four-page book with three photos in it and three on the desk. */
+function book() {
+  // Inside a half-inch margin on each 10 × 8 in page (a spread's x = 0 is its gutter).
+  const left = { x: -9.5, y: 0.5, w: 9, h: 7 };
+  const right = { ...left, x: 0.5 };
+  // A loose row, like prints dealt out on a table: 1400 px at 48 to the inch, as the app has them.
+  const pile = ['hand', 'reflections', 'window'].map((id, i) => {
+    const long = 1400 / 48;
+    const p = fitted(id, { x: 0, y: 0, w: long, h: long });
+    return { ...p, x: i * p.w * 1.25, y: [0.06, 0, 0.1][i] * p.h };
+  });
+  return project({ w: 10, h: 8, unit: 'in', pxPerUnit: 300 }, 0.5, pile, {
+    kind: 'spreads',
+    firstSpread: { kind: 'first', id: 's1', items: [fitted('lily', right)] },
+    spreads: [{ kind: 'middle', id: 's2', items: [fitted('taxi', left), fitted('dancers', right)] }],
+    lastSpread: { kind: 'last', id: 's3', items: [] },
+  });
+}
+
+/** The same photos as a 4:5 carousel, one to a frame. */
+function carousel() {
+  const box = { x: 80, y: 80, w: 1080 - 160, h: 1350 - 160 };
+  return project({ w: 1080, h: 1350, unit: 'px', pxPerUnit: 1 }, 80, [], {
+    kind: 'frames',
+    frames: ['lily', 'taxi', 'dancers'].map((id, i) => ({ kind: 'frame', id: `f${i}`, items: [fitted(id, box)] })),
+  });
+}
+
+function project(page, inset, pile, layout) {
+  return {
+    schemaVersion: 7,
+    photos,
+    pile,
+    page,
+    layout,
+    settings: {
+      centerV: true,
+      centerH: true,
+      keepRelative: true,
+      borders: [{ id: 'margin', kind: 'even', inset }],
+      lines: [],
+      dropBorder: 'margin',
     },
+    nextZ: 100,
   };
-  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
-  // The tour has been seen (it would start on an empty project), in the dark theme.
-  try { localStorage.setItem('photobook-tour', 'seen'); localStorage.setItem('photobook-theme', 'dark'); } catch {}
+}
+
+/** A home folder for the app, with a project in its library, saved as "City Walks". */
+function home(name, saved) {
+  const dir = join(work, name);
+  const app = join(dir, 'Library/Application Support/Sequence');
+  for (const sub of ['images', 'thumbs']) mkdirSync(join(app, 'Current', sub), { recursive: true });
+  for (const id of PHOTOS) {
+    copyFileSync(`assets/screenshots/${id}.jpg`, join(app, 'Current/images', id));
+    copyFileSync(join(work, `${id}.jpg`), join(app, 'Current/thumbs', `${id}.jpg`));
+  }
+  const write = (file, value) => writeFileSync(join(app, file), JSON.stringify(value));
+  write('Current/project.json', saved);
+  write('prefs.json', { theme: 'dark', tourSeen: true, document: '/Users/me/Documents/City Walks.photo-sequence' });
+  // Connected as the owner's account, for the preview's name. A stand-in: its token is
+  // nothing, and its server is nowhere, so nothing it could send would reach anyone.
+  write('instagram.json', {
+    token: 'screenshot',
+    expiresAt: 4102444800,
+    refreshedAt: Math.floor(Date.now() / 1000),
+    userId: '1',
+    username: 'salemsphotos',
+    enrollment: `${Buffer.from('v1\nENROLL\n1\n4102444800').toString('base64url')}.screenshot`,
+    server: 'http://127.0.0.1:9',
+  });
+  return dir;
+}
+
+// Prints the number of a process's window, for screencapture.
+const WINDOW_OF = `
+import CoreGraphics
+import Foundation
+let pid = Int32(CommandLine.arguments[1])!
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+for w in all where (w[kCGWindowOwnerPID as String] as? Int32) == pid { print(w[kCGWindowNumber as String]!) }
 `;
 
-// The window's traffic lights, where the app puts them: 14 pt in, 14 pt down, 23 pt apart.
-const LIGHTS = `(() => {
-  const lights = document.createElement('div');
-  lights.style.cssText = 'position:fixed;left:14px;top:14px;display:flex;gap:9px;z-index:99999;pointer-events:none';
-  for (const [fill, edge] of [['#ff5f57', '#e0443e'], ['#febc2e', '#dea123'], ['#28c840', '#1aab29']]) {
-    const b = document.createElement('div');
-    b.style.cssText = 'width:14px;height:14px;border-radius:50%;box-sizing:border-box;background:' + fill + ';border:0.5px solid ' + edge;
-    lights.append(b);
-  }
-  document.body.append(lights);
-})()`;
-
-async function serverUp() {
+/** The app's window, run with `env` on the project in `dir`, as a PNG at `file`. */
+async function capture(dir, env, file) {
+  const app = spawn(APP, {
+    // No proxy there, so nothing it asks of the network gets out.
+    env: { ...process.env, HOME: dir, HTTPS_PROXY: 'http://127.0.0.1:9', SEQUENCE_WINDOW: `${W}x${H}`, ...env },
+    stdio: 'ignore',
+  });
   try {
-    return (await fetch(APP_URL)).ok;
-  } catch {
-    return false;
+    let id = '';
+    for (let i = 0; i < 50 && !id; i++) {
+      await sleep(200);
+      id = execFileSync(join(work, 'window-of'), [String(app.pid)], { encoding: 'utf8' }).split('\n')[0];
+    }
+    if (!id) throw new Error('The app’s window didn’t open.');
+    // Its photos decode in the background, and views fade in.
+    await sleep(2500);
+    execFileSync('screencapture', ['-x', '-o', '-l', id, file]);
+  } finally {
+    app.kill();
   }
 }
 
-// The Mac build's web side: the one already running (npm run app:ui:dev), or one of our own.
-let server = null;
-if (!(await serverUp())) {
-  server = spawn('npx', ['vite', '--mode', 'app', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-  for (let i = 0; i < 100 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 200));
-}
-
-const profile = mkdtempSync(join(tmpdir(), 'sequence-shots-'));
-const context = await chromium.launchPersistentContext(profile, {
-  viewport: { width: 1440, height: 900 },
-  deviceScaleFactor: 2,
-  colorScheme: 'dark',
-});
-const page = context.pages()[0] ?? (await context.newPage());
-await page.addInitScript(TAURI_STUB);
-// Instagram's API, answered here: the shots' stand-in connection never reaches it, and has
-// no profile picture (the preview shows its initial).
-await page.route('https://graph.instagram.com/**', (route) => route.fulfill({ json: {} }));
-page.on('pageerror', (e) => console.error('page error:', e.message));
-
+let browser;
 try {
-  await page.goto(APP_URL);
-  await page.waitForSelector('.desk');
+  console.log('Building the Mac app…');
+  execFileSync('cargo', ['build', '--manifest-path', 'native/Cargo.toml', '-p', 'sequence-mac'], { stdio: 'inherit' });
+  writeFileSync(join(work, 'window-of.swift'), WINDOW_OF);
+  execFileSync('swiftc', ['-O', join(work, 'window-of.swift'), '-o', join(work, 'window-of')]);
+  // The photos' display copies, as adding them makes.
+  for (const id of PHOTOS)
+    sips('-Z', '1400', '-s', 'formatOptions', '85', `assets/screenshots/${id}.jpg`, '--out', join(work, `${id}.jpg`));
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 2 * W, height: 2 * H } });
+  mkdirSync(out, { recursive: true });
 
-  // The book: three photos on the desk, three placed on its four pages, saved as "City Walks".
-  const files = Object.fromEntries(
-    PHOTOS.map((n) => [n, readFileSync(join(PHOTOS_DIR, `${n}.jpg`)).toString('base64')]),
-  );
-  await page.evaluate(
-    async ([SRC, files]) => {
-      const { projectStore, emptyProject } = await import(SRC + 'store.ts');
-      const { putImage } = await import(SRC + 'db.ts');
-      const { putOnPage } = await import(SRC + 'actions.ts');
-      const { pileSize } = await import(SRC + 'geometry.ts');
-      const { allSpreads } = await import(SRC + 'spreads.ts');
-      const { thumbFromBlob } = await import(SRC + 'images.ts');
-      const photos = {};
-      for (const [n, b64] of Object.entries(files)) {
-        const blob = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
-        // Stored as adding photos stores them: the original, and a display copy.
-        await putImage('p-' + n, { full: blob, thumb: await thumbFromBlob(blob) });
-        const bmp = await createImageBitmap(blob);
-        photos['p-' + n] = { id: 'p-' + n, name: n + '.jpg', pxW: bmp.width, pxH: bmp.height };
-      }
-      projectStore.reset(emptyProject());
-      projectStore.apply((d) => {
-        d.photos = photos;
-        // Four pages: 01, 02–03, 04.
-        d.layout.spreads.splice(1);
-        // A loose row, like prints dealt out on a table.
-        ['hand', 'reflections', 'window'].forEach((n, i) => {
-          const { w, h } = pileSize(photos['p-' + n]);
-          d.pile.push({ photoId: 'p-' + n, x: i * w * 1.25, y: [0.06, 0, 0.1][i] * h, w, h, z: d.nextZ++ });
-        });
-        const spreads = allSpreads(d);
-        putOnPage(d, ['p-lily'], spreads[0].id, 'right');
-        putOnPage(d, ['p-taxi'], spreads[1].id, 'left');
-        putOnPage(d, ['p-dancers'], spreads[1].id, 'right');
-      });
-      const saved = await (await import(SRC + 'persistence.ts')).saveProject();
-      if (saved !== 'saved') throw new Error('not saved: ' + saved);
-      // Opened from its file and saved: titled, with nothing unsaved.
-      localStorage.setItem(
-        'photobook-document',
-        JSON.stringify({ path: '/Users/me/Documents/City Walks.photo-sequence', clean: true }),
-      );
-    },
-    [SRC_URL, files],
-  );
-  await page.reload();
-  await page.waitForSelector('.desk .item');
-  await page.evaluate(LIGHTS);
-
-  const ui = (fn, arg) =>
-    page.evaluate(
-      async ([SRC, src, arg]) => {
-        const { projectStore } = await import(SRC + 'store.ts');
-        const mod = {
-          ...(await import(SRC + 'ui.ts')),
-          ppi: (await import(SRC + 'deskGeometry.ts')).DESK_PPI,
-          pile: projectStore.getSnapshot().project.pile,
-        };
-        const { allSpreads } = await import(SRC + 'spreads.ts');
-        return new Function('mod', 'spreads', 'arg', `return (${src})(mod, spreads, arg)`)(
-          mod,
-          allSpreads(projectStore.getSnapshot().project),
-          arg,
-        );
-      },
-      [SRC_URL, fn.toString(), arg],
+  for (const { name, env, carousel: frames } of wanted) {
+    const raw = join(work, `${name}.png`);
+    await capture(home(name, frames ? carousel() : book()), env, raw);
+    const info = sips('-g', 'pixelWidth', '-g', 'pixelHeight', raw);
+    if (!info.includes(`pixelWidth: ${2 * W}`) || !info.includes(`pixelHeight: ${2 * H}`))
+      throw new Error(`The window came out the wrong size (is the screen large enough, and Retina?):\n${info}`);
+    // The window's rounded corners, filled in: the App Store takes no transparency.
+    await page.setContent(
+      `<body style="margin:0;background:#1c1c1c"><img style="display:block" src="data:image/png;base64,${readFileSync(raw).toString('base64')}">`,
     );
-  const shot = async (name) => {
-    await page.waitForTimeout(800);
-    const path = `docs/app-store/${name}.png`;
-    writeFileSync(path, await page.screenshot());
-    console.log('saved', path);
-  };
-
-  // 1. The desk: the photos centered, the reflections selected.
-  if (wanted('desk')) {
-    const box = await page.locator('.desk').boundingBox();
-    await ui(
-      ({ ui, ppi, pile }, _, { width, height }) => {
-        const x0 = Math.min(...pile.map((p) => p.x));
-        const y0 = Math.min(...pile.map((p) => p.y));
-        const W = Math.max(...pile.map((p) => p.x + p.w)) - x0;
-        const H = Math.max(...pile.map((p) => p.y + p.h)) - y0;
-        const zoom = Math.min((width * 0.75) / (W * ppi), (height * 0.7) / (H * ppi));
-        ui.set({
-          view: {
-            zoom,
-            panX: (width - W * ppi * zoom) / 2 - x0 * ppi * zoom,
-            panY: (height - H * ppi * zoom) / 2 - y0 * ppi * zoom,
-          },
-          selection: ['p-reflections'],
-        });
-      },
-      { width: box.width, height: box.height },
-    );
-    await shot('1-desk');
+    await page.locator('img').evaluate((img) => img.decode());
+    await page.screenshot({ path: join(out, `${name}.png`) });
+    console.log('saved', join(out, `${name}.png`));
   }
 
-  // 2. The spread editor on pages 2–3, the dancers selected so their guides show.
-  if (wanted('spread')) {
-    await ui(({ ui }, spreads) => ui.set({ selection: [], editingSpreadId: spreads[1].id }));
-    const items = page.locator('.modal.editor .item');
-    await items.last().click();
-    await shot('2-spread-editor');
-    await ui(({ ui }) => ui.set({ editingSpreadId: null }));
-  }
-
-  // 3. Preview, open at pages 2–3.
-  if (wanted('preview')) {
-    await ui(({ goToPage }) => goToPage('preview'));
-    await page.waitForSelector('.preview-head');
-    await page.keyboard.press('ArrowRight');
-    await shot('3-preview');
-    await ui(({ goToPage }) => goToPage('desk'));
-  }
-
-  // 4. Quick Look on a desk photo.
-  if (wanted('quick')) {
-    await ui(({ openQuickLook }) => openQuickLook(['p-reflections', 'p-window', 'p-hand']));
-    await shot('4-quick-look');
-    await ui(({ closeQuickLook }) => closeQuickLook());
-  }
-
-  // 5. Export, to a PDF, showing pages 2–3.
-  if (wanted('export')) {
-    await ui(({ ui, goToPage }) => {
-      ui.set({ exportTo: 'pdf', selection: [] });
-      goToPage('export');
-    });
-    await page.waitForTimeout(500);
-    await page.keyboard.press('ArrowRight');
-    await shot('5-export');
-    await ui(({ goToPage }) => goToPage('desk'));
-  }
-
-  // 6. Posting to Instagram: the book made a 4:5 carousel (1080 × 1350 px frames, one photo
-  // each), saved so the title is clean, the lily first in the post's preview. Last, since it
-  // changes the project.
-  if (wanted('instagram')) {
-    await page.evaluate(async (SRC) => {
-      const { projectStore } = await import(SRC + 'store.ts');
-      projectStore.apply((d) => {
-        const W = 1080;
-        const H = 1350;
-        const M = 80;
-        d.page = { w: W, h: H, unit: 'px', pxPerUnit: 1 };
-        d.layout = {
-          kind: 'frames',
-          frames: ['lily', 'taxi', 'dancers'].map((n, i) => {
-            const { pxW, pxH } = d.photos['p-' + n];
-            const s = Math.min((W - 2 * M) / pxW, (H - 2 * M) / pxH);
-            const [w, h] = [pxW * s, pxH * s];
-            const item = { photoId: 'p-' + n, x: (W - w) / 2, y: (H - h) / 2, w, h, z: d.nextZ++ };
-            return { kind: 'frame', id: 'f-' + i, items: [item] };
-          }),
-        };
-      });
-      const saved = await (await import(SRC + 'persistence.ts')).saveProject();
-      if (saved !== 'saved') throw new Error('not saved: ' + saved);
-      localStorage.setItem(
-        'photobook-document',
-        JSON.stringify({ path: '/Users/me/Documents/City Walks.photo-sequence', clean: true }),
-      );
-      // Connected as the owner's account, for the preview's name. A stand-in: its token is
-      // nothing, and its server is nowhere, so nothing it could send would reach anyone.
-      const enrollment = btoa('v1\nENROLL\n1\n4102444800').replace(/=+$/, '') + '.screenshot';
-      localStorage.setItem(
-        'photobook-instagram',
-        JSON.stringify({
-          token: 'screenshot',
-          expiresAt: 4102444800,
-          refreshedAt: Math.floor(Date.now() / 1000),
-          userId: '1',
-          username: 'salemsphotos',
-          enrollment,
-          server: 'http://127.0.0.1:9',
-        }),
-      );
-    }, SRC_URL);
-    await page.reload();
-    await page.waitForSelector('.desk');
-    await page.evaluate(LIGHTS);
-    await ui(({ ui, goToPage }) => {
-      ui.set({ exportTo: 'instagram', selection: [] });
-      goToPage('export');
-    });
-    await shot('6-instagram');
+  // The README's and the landing page's copies.
+  if (!arg('--out')) {
+    const jpeg = (from, to, quality, ...more) =>
+      sips('-s', 'format', 'jpeg', '-s', 'formatOptions', quality, ...more, from, '--out', to);
+    for (const { name, landing } of wanted) {
+      const png = join(out, `${name}.png`);
+      if (name === '1-desk') jpeg(png, 'docs/screenshot.jpg', '85');
+      if (landing) jpeg(png, `site/landing/${landing}.jpg`, '82', '-Z', '2000');
+    }
   }
 } finally {
-  await context.close();
-  rmSync(profile, { recursive: true, force: true });
-  server?.kill();
-}
-
-// The README's and the landing page's copies.
-const sips = (...args) => execFileSync('sips', args, { stdio: 'ignore' });
-if (wanted('desk'))
-  sips(
-    '-s',
-    'format',
-    'jpeg',
-    '-s',
-    'formatOptions',
-    '85',
-    'docs/app-store/1-desk.png',
-    '--out',
-    'docs/screenshot.jpg',
-  );
-for (const { name, landing } of SHOTS) {
-  if (!landing || !wanted(name)) continue;
-  const out = `site/landing/${landing}.jpg`;
-  sips('-s', 'format', 'jpeg', '-s', 'formatOptions', '82', '-Z', '2000', `docs/app-store/${name}.png`, '--out', out);
-  console.log('saved', out);
+  await browser?.close();
+  rmSync(work, { recursive: true, force: true });
 }

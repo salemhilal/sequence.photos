@@ -240,7 +240,7 @@ export function InstagramPost({ head }: Props) {
               <button className="btn" disabled={signIn.busy} onClick={signIn.connect}>
                 {signIn.busy ? 'Opening Instagram…' : connection ? 'Reconnect Instagram' : 'Connect Instagram'}
               </button>
-              {signIn.message && <p className={`help${signIn.message.warn ? ' warn' : ''}`}>{signIn.message.text}</p>}
+              {signIn.message && <p className="help warn">{signIn.message}</p>}
             </>
           )}
         </section>

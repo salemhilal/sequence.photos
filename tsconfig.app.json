@@ -22,10 +22,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true,
-
-    /* Type-checked against the website's implementation; both satisfy Platform (see vite.config.ts). */
-    "paths": { "#platform": ["./src/platform/browser.ts"] }
+    "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "site/landing"]
 }

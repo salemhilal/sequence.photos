@@ -21,7 +21,7 @@ const httpUrl = v.pipe(
   v.url(),
   v.check((s) => /^https?:\/\//.test(s), 'must be http(s)'),
 );
-/** The Mac app's pages' origin (Tauri's own scheme on macOS). */
+/** The origin of the Mac app's pages up to version 1.1, a web view's (later versions, native, send none). */
 export const MAC_APP_ORIGIN = 'tauri://localhost';
 /** The Mac app's link scheme, which macOS hands to the app (registered in its Info.plist). */
 const APP_LINK = /^sequence-photos:\/\/[a-z0-9/-]*$/;

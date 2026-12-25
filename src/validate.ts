@@ -5,6 +5,9 @@ import {
   type BorderGuide,
   type Crop,
   type ExportState,
+  type Ink,
+  type Paper,
+  type PhotoBorder,
   type Project,
   type Layout,
   type LineGuide,
@@ -104,7 +107,29 @@ function placement(v: unknown, placed: Set<string>, photos: Record<PhotoId, Phot
     w: num(p.w, `${where}.w`, { min: 0, above: true }),
     h: num(p.h, `${where}.h`, { min: 0, above: true }),
     z: num(p.z, `${where}.z`),
+    ...borderOf(p.border),
   };
+}
+
+/** A photo's border; a damaged one is left out (no border) rather than refusing the project. */
+function borderOf(v: unknown): { border?: PhotoBorder } {
+  if (!isRecord(v)) return {};
+  const { width, color } = v;
+  if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0) return {};
+  const ink = inkOf(color);
+  return ink ? { border: { width, color: ink } } : {};
+}
+
+function inkOf(v: unknown): Ink | undefined {
+  return v === 'white' || v === 'black' ? v : undefined;
+}
+
+/** A page's color; white (the default) and anything that isn't a color are none. */
+function paperOf(v: unknown): Paper | undefined {
+  if (v === 'black') return v;
+  if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) return undefined;
+  const hex = v.toLowerCase() as `#${string}`;
+  return hex === '#ffffff' ? undefined : hex === '#000000' ? 'black' : hex;
 }
 
 function spread<K extends SpreadKind>(
@@ -113,13 +138,15 @@ function spread<K extends SpreadKind>(
   ids: Set<string>,
   items: (v: unknown, where: string) => Placement,
   where: string,
-): { kind: K; id: ReturnType<typeof toSpreadId>; items: Placement[] } {
+): { kind: K; id: ReturnType<typeof toSpreadId>; items: Placement[]; background?: Paper } {
   const s = record(v, where);
   if (s.kind !== kind) fail(`${where}.kind`);
+  const background = paperOf(s.background);
   return {
     kind,
     id: unique(ids, toSpreadId(text(s.id, `${where}.id`)), `${where}.id`),
     items: list(s.items, `${where}.items`).map((p, i) => items(p, `${where}.items[${i}]`)),
+    ...(background && { background }),
   };
 }
 

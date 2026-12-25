@@ -1,5 +1,5 @@
 import { getImage } from './db';
-import { platform } from '#platform';
+import { platform } from './platform';
 import { buildIdml, type LinkedImage } from './idml';
 import { readImageInfo } from './imageInfo';
 import { uniqueName } from './project';

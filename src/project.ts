@@ -9,7 +9,7 @@ import { projectStore, emptyProject } from './store';
 import { MOD_LABEL } from './input';
 import { ask, leaveTour, pageLocked, ui } from './ui';
 import { createZip, readZip, type ZipInput } from './zip';
-import { platform } from '#platform';
+import { platform } from './platform';
 
 /**
  * Project files are ZIP archives:
@@ -92,9 +92,7 @@ export async function importProject(file: File): Promise<void> {
     if (!manifestEntry) throw new ProjectFileError(`“${file.name}” isn't a Sequence project.`);
     const manifest = parseManifest(await (await manifestEntry.blob()).text());
     const newer = new ProjectFileError(
-      platform.kind === 'macos'
-        ? 'This project was made by a newer version of Sequence. Update Sequence from the App Store, then try again.'
-        : 'This project was made by a newer version of Sequence. Reload to update, then try again.',
+      'This project was made by a newer version of Sequence. Reload to update, then try again.',
     );
     // `version` is the file's layout; the project inside has its own schema version.
     if (manifest.version > VERSION) throw newer;
@@ -209,18 +207,14 @@ function mimeFor(path: string): string {
  * Resolves to whether to go ahead. `what` finishes "…will replace the project you're working on".
  */
 export async function confirmReplace(title: string, what: string, confirmLabel: string): Promise<boolean> {
-  if (platform.projectIsSafe()) return true;
-  const app = platform.kind === 'macos';
   const photoCount = Object.keys(projectStore.project.photos).length;
   const choice = await ask({
     title,
     message:
       `${what} will replace the project you're working on` +
       (photoCount ? ` (${photoCount} photo${photoCount === 1 ? '' : 's'}). ` : '. ') +
-      (app
-        ? 'Changes that aren’t saved to its file will be lost. To keep them, save first.'
-        : `You can bring it back with ${MOD_LABEL}Z, but not after you reload or close the page. ` +
-          'To keep a copy, save it first.'),
+      `You can bring it back with ${MOD_LABEL}Z, but not after you reload or close the page. ` +
+      'To keep a copy, save it first.',
     actions: [
       { label: 'Cancel', value: 'cancel' },
       ...(photoCount ? [{ label: 'Save first', value: 'export' as const }] : []),
@@ -238,14 +232,12 @@ export async function openProjectFile(file: File): Promise<void> {
   if (hasWork && !(await confirmReplace('Replace your current project?', `“${file.name}”`, 'Replace'))) return;
   try {
     await importProject(file);
-    // Dropped or picked in the page, it has no place on disk to save back to.
-    platform.projectReplaced();
   } catch (e) {
     ui.set({ notice: e instanceof ProjectFileError ? e.message : `Couldn't open “${file.name}”.` });
   }
 }
 
-/** Start over with an empty project, after confirming. Undoable on the website. */
+/** Start over with an empty project, after confirming. Undoable. */
 export async function newProject(): Promise<void> {
   // Not while a page's work mustn't be interrupted (see lockPage).
   if (pageLocked()) return;
@@ -253,5 +245,4 @@ export async function newProject(): Promise<void> {
   if (!(await confirmReplace('Start a new project?', 'A new, empty project', 'New project'))) return;
   projectStore.replace(emptyProject());
   ui.set({ selection: [], editingSpreadId: null, page: 'desk', modal: null });
-  platform.projectReplaced();
 }

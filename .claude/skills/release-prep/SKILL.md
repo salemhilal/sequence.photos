@@ -42,7 +42,7 @@ Check whether the UI changed since they were taken:
 
 ```bash
 since=$(git log -1 --format=%H -- docs/app-store)
-git diff --stat "$since"..HEAD -- src/components src/styles.css site/app scripts/screenshots.mjs
+git diff --stat "$since"..HEAD -- native/mac/src scripts/screenshots.mjs
 ```
 
 If anything visible changed (layout, toolbar, pages, colors, new views), retake them with
@@ -56,22 +56,21 @@ Run all of them on the branch that will ship, and report failures in full:
 
 ```bash
 npm run check
-npm run build && node scripts/check-web-bundle.mjs
-npm run app:ui:build && node scripts/check-app-bundle.mjs && npm run build
+npm run build
 npm run server:check
 npm run test:e2e
-npm run test:app
+npm run mac:check
 ```
 
 Then go through `docs/testing.md`'s release items, and list the by-hand checks for the user
-(the Mac app's menus, fullscreen, Instagram posting with a real account).
+(the Mac app's menus, documents, fullscreen, Instagram posting with a real account).
 
 ## 5. App Store readiness
 
 - Signing and upload secrets exist: `gh secret list` (the six `APP_STORE_*`; the App Store
   workflow's header lists them). Certificates expire yearly; a failure there names them.
 - Anything Apple reviews that changed since the last release: entitlements
-  (`src-tauri/Entitlements.plist`), network use, data handling (the privacy policy,
+  (`native/mac/bundle/Entitlements.plist`), network use, data handling (the privacy policy,
   `site/privacy/`, and App Store Connect's privacy answers), sign-in flows. Flag each, with
   what the review notes should say (e.g. a test account for Instagram, if Meta's app isn't
   live for everyone).

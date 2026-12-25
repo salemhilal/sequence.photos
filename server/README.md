@@ -4,8 +4,8 @@ The server side of [Sequence](https://sequence.photos), for posting digital sequ
 Instagram. This README is the spec: what the server does, and why.
 
 It lives in `server/` of the app's repo (`salemhilal/sequence.photos`), beside the
-Vite + React + TypeScript app (the website at `sequence.photos/app/`, and a Tauri Mac app
-from the same code), with its own `package.json` and tooling: run its commands from
+apps it serves (the website at `sequence.photos/app/`, the Mac app, and the iPhone app), with
+its own `package.json` and tooling: run its commands from
 `server/`. It began as a separate repo, `salemhilal/sequence-server`, whose history it
 keeps.
 
@@ -383,7 +383,7 @@ CLOUDFLARE_API_TOKEN=…    # My Profile → API Tokens: a custom token with Acc
 ## CORS
 
 For `/auth/redeem`, `/auth/renew`, and `/uploads*` only: allow origins from env
-`ALLOWED_ORIGINS` (`https://sequence.photos` and the Mac app's `tauri://localhost`;
+`ALLOWED_ORIGINS` (`https://sequence.photos` and `tauri://localhost`, the Mac app up to version 1.1; the native apps send no origin;
 `http://localhost:5175` only in the `dev` environment). Allow `Authorization`, `Content-Type`; methods
 `POST, PUT, DELETE`. A preflight from any other origin gets `403` (logged as
 `forbidden_origin`). Origins aren't a security boundary (non-browsers can send

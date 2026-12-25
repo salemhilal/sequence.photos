@@ -32,23 +32,20 @@ const GRAPH_ORIGIN = 'https://graph.instagram.com';
 export const INSTAGRAM = {
   appId: required('VITE_INSTAGRAM_APP_ID', env.VITE_INSTAGRAM_APP_ID),
   authorizeUrl: 'https://www.instagram.com/oauth/authorize',
-  /** Instagram's API, which the Content Security Policies allow (see vite.config.ts). */
+  /** Instagram's API, which the Content Security Policy allows (see vite.config.ts). */
   graphOrigin: GRAPH_ORIGIN,
   /** Matches the server's GRAPH_VERSION (sequence-server's wrangler.jsonc). */
   graphUrl: `${GRAPH_ORIGIN}/v26.0`,
   /**
-   * The image servers profile pictures come from, which the Content Security Policies'
-   * img-src allow (any subdomain; see vite.config.ts and src-tauri/tauri.conf.json).
+   * The image servers profile pictures come from, which the Content Security Policy's
+   * img-src allows (any subdomain; see vite.config.ts).
    */
   imageDomains: ['cdninstagram.com', 'fbcdn.net'],
   scopes: ['instagram_business_basic', 'instagram_business_content_publish'],
   /**
    * Where the server sends someone back after signing in, by the app's address: the
    * `client` in the sign-in state, which the server looks up in its RETURN_URLS. Only the
-   * development server knows `dev` (this computer's `npm run dev`); `mac` is the Mac app
-   * (its pages' origin), which comes back through its `sequence-photos://` link.
+   * development server knows `dev` (this computer's `npm run dev`).
    */
-  clients: { [SITE_URL]: 'web', 'http://localhost:5175': 'dev', 'tauri://localhost': 'mac' } as Readonly<
-    Record<string, 'web' | 'dev' | 'mac'>
-  >,
+  clients: { [SITE_URL]: 'web', 'http://localhost:5175': 'dev' } as Readonly<Record<string, 'web' | 'dev'>>,
 } as const;

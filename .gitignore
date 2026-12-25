@@ -34,3 +34,12 @@ dist-ssr
 .env*.local
 .dev.vars*
 !.dev.vars.example
+
+# The Mac app's build output
+/native/target/
+
+# The App Store provisioning profile (native/scripts/app-store.sh): downloaded, not shared.
+/native/mac/bundle/embedded.provisionprofile
+
+# What the Mac app before it (Tauri, up to version 1.1) left in checkouts that built it
+/src-tauri/

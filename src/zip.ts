@@ -28,7 +28,7 @@ async function crc32(blob: Blob): Promise<number> {
 
 /**
  * The byte loop, in a plain function of its own: WebKit barely optimizes long loops
- * inside async functions, which made saving a large project in the Mac app take minutes.
+ * inside async functions, which made saving a large project in Safari take minutes.
  */
 function crcUpdate(crc: number, bytes: Uint8Array): number {
   for (let i = 0, n = bytes.length; i < n; i++) crc = CRC_TABLE[(crc ^ bytes[i]!) & 0xff]! ^ (crc >>> 8);

@@ -8,7 +8,6 @@ import type {
 import { INSTAGRAM, SERVER_URL } from './config';
 import { decodeBase64Url, encodeBase64Url } from './base64url';
 import { isRecord } from './guards';
-import { platform } from '#platform';
 import { normalizeServerUrl, serverUrl } from './server';
 
 /**
@@ -20,9 +19,9 @@ import { normalizeServerUrl, serverUrl } from './server';
  *    hash is the challenge) for this tab.
  * 2. Instagram sends the user to the server, which exchanges the code and sends them back
  *    here with a sealed bundle in the URL's fragment (useless without the verifier).
- * 3. `finishSignIn` gets the fragment (from the address at startup on the website, or the
- *    app's `sequence-photos://` link on the Mac), checks the state is the one this tab
- *    started, and trades the bundle and verifier for the connection (`/auth/redeem`).
+ * 3. `finishSignIn` gets the fragment (from the address at startup), checks the state is the
+ *    one this tab started, and trades the bundle and verifier for the connection
+ *    (`/auth/redeem`).
  *
  * The connection (the Instagram token, the account, and Sequence's enrollment) is kept in
  * this browser only.
@@ -106,13 +105,6 @@ function set(connection: InstagramConnection | null): void {
   } catch {
     // Not kept past this session.
   }
-  notify();
-  platform.prefsChanged();
-}
-
-/** Load the connection again, changed in another window (the Mac app's Settings). */
-export function reloadInstagram(): void {
-  current = load();
   notify();
 }
 
@@ -224,36 +216,31 @@ export function takeReturnToExport(): boolean {
   }
 }
 
-/**
- * Start connecting: open Instagram's sign-in page, here (the website) or in the browser (the
- * Mac app). Resolves to where it opened, or a message saying why it couldn't.
- */
-export async function connectInstagram(): Promise<{ opened: 'here' | 'browser' } | { error: string }> {
+/** Start connecting: go to Instagram's sign-in page. Resolves to a message if it couldn't. */
+export async function connectInstagram(): Promise<string | null> {
   const plan = await planSignIn(location.origin, serverUrl());
-  if ('error' in plan) return plan;
+  if ('error' in plan) return plan.error;
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(plan.pending));
   } catch {
-    return { error: 'This browser isn’t keeping data for this site, so Instagram can’t be connected.' };
+    return 'This browser isn’t keeping data for this site, so Instagram can’t be connected.';
   }
-  return { opened: platform.openSignIn(plan.url) };
+  location.assign(plan.url);
+  return null;
 }
-
-/** Said while the Mac app waits for a sign-in in the browser to come back. */
-export const SIGN_IN_IN_BROWSER = 'Finish signing in to Instagram in your browser, then come back.';
 
 /**
  * A Connect Instagram button's behavior: `connect` starts it, `busy` while it opens, and a
- * `message` to show (why it couldn't, or to finish in the browser). From Export
+ * `message` to show (why it couldn't). From Export
  * (`returnToExport`), a sign-in that comes back reopens Export on Instagram.
  */
 export function useConnectInstagram({ returnToExport = false } = {}): {
   connect: () => void;
   busy: boolean;
-  message: { text: string; warn: boolean } | null;
+  message: string | null;
 } {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   // Back from Instagram's page without signing in (restored from the back/forward cache): ready again.
   useEffect(() => {
     const shown = (e: PageTransitionEvent) => e.persisted && setBusy(false);
@@ -264,17 +251,12 @@ export function useConnectInstagram({ returnToExport = false } = {}): {
     setBusy(true);
     setMessage(null);
     if (returnToExport) returnToExportAfterSignIn();
-    void connectInstagram().then((result) => {
-      if ('error' in result) {
-        // Not on the way to Instagram after all: a later sign-in from Settings stays there.
-        if (returnToExport) takeReturnToExport();
-        setMessage({ text: result.error, warn: true });
-        setBusy(false);
-      } else if (result.opened === 'browser') {
-        // This window stays: ready again, with a word on where to go.
-        setMessage({ text: SIGN_IN_IN_BROWSER, warn: false });
-        setBusy(false);
-      }
+    void connectInstagram().then((error) => {
+      if (error === null) return;
+      // Not on the way to Instagram after all: a later sign-in from Settings stays there.
+      if (returnToExport) takeReturnToExport();
+      setMessage(error);
+      setBusy(false);
     });
   };
   return { connect, busy, message };
@@ -298,15 +280,6 @@ export function parseSignInReturn(hash: string): SignInReturn | null {
     return { kind: 'error', error: known ?? 'exchange_failed', state };
   }
   return null;
-}
-
-/** Whether this window started a sign-in that hasn't come back (it holds what finishing it needs). */
-export function hasPendingSignIn(): boolean {
-  try {
-    return sessionStorage.getItem(PENDING_KEY) !== null;
-  } catch {
-    return false;
-  }
 }
 
 function takePending(): Pending | null {
@@ -337,7 +310,7 @@ export const ERROR_MESSAGES: Record<InstagramError, string | null> = {
 };
 
 /**
- * A sign-in come back (its URL's fragment; see Platform.onSignInReturn): finish (or report)
+ * A sign-in come back (its URL's fragment; see platform.onSignInReturn): finish (or report)
  * the sign-in this tab started. A return this tab didn't start (no matching state) is
  * ignored, so a link can't connect someone to another account. Resolves to a message for
  * the user, or null.

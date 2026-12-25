@@ -53,7 +53,7 @@ export interface ConfirmRequest {
   choose: (index: number | null) => void;
 }
 
-/** The dialogs over a page: Settings and Layout (each its own window in the Mac app), and About. */
+/** The dialogs over a page: Settings, Layout, and About. */
 export type Modal = 'settings' | 'about' | 'layout';
 
 /** The window's pages, switched from the toolbar: the desk, Preview, and Export. */
@@ -110,8 +110,6 @@ export interface UiState {
   saveFailed: boolean;
   /** Photos open in Quick Look, and which one is showing. */
   quickLook: { ids: PhotoId[]; index: number } | null;
-  /** Mac app: the project's name and whether it has unsaved changes, shown centered in the toolbar. */
-  windowTitle: { name: string; edited: boolean } | null;
   /** The product tour's current step, while it's running (see tour.ts). */
   tour: number | null;
   /** The Layout view's open tab. */
@@ -157,7 +155,6 @@ export const ui = createStore<UiState>({
   updateReady: false,
   saveFailed: false,
   quickLook: null,
-  windowTitle: null,
   tour: null,
   layoutTab: 'page',
   editorSelect: null,
@@ -334,13 +331,7 @@ export function openPhotoMenu(
   ui.set({ contextMenu: { kind: 'photo', x: e.clientX, y: e.clientY, photoId } });
 }
 
-/** Told when a setting is saved, to tell the app's other windows (see main.tsx). */
-let saved: () => void = () => {};
-export function onSettingSaved(tell: () => void): void {
-  saved = tell;
-}
-
-/** Load the settings again, changed in another window or tab. */
+/** Load the settings again, changed in another tab. */
 export function reloadSettings(): void {
   const theme = themePref.load();
   const deskColor = deskColorPref.load();
@@ -353,14 +344,12 @@ export function setTheme(theme: ThemePref): void {
   ui.set({ theme });
   applyTheme(theme);
   themePref.save(theme);
-  saved();
 }
 
 export function setDeskColor(color: string): void {
   ui.set({ deskColor: color });
   applyDeskColor(color);
   deskColorPref.save(color);
-  saved();
 }
 
 /** Set the sidebar width; `persist` saves it (at the end of a resize drag). */
@@ -372,13 +361,11 @@ export function setSidebarWidth(width: number, persist: boolean): void {
 export function setStatusBar(shown: boolean): void {
   ui.set({ statusBar: shown });
   statusBarPref.save(shown);
-  saved();
 }
 
 export function setShortcutBadges(shown: boolean): void {
   ui.set({ shortcutBadges: shown, hints: false });
   shortcutBadgesPref.save(shown);
-  saved();
 }
 
 export function toggleSidebar(): void {
